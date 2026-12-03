@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tradingorchrl"
+version = "0.1.0"
+description = "Simulation-first research on risk-sensitive financial orchestration"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=7,<9"]
+rl = ["gymnasium>=0.29,<2", "stable-baselines3>=2.3,<3", "sb3-contrib>=2.3,<3"]
+
+[project.scripts]
+tradingorchrl = "tradingorchrl.experiment:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
