@@ -7,6 +7,7 @@ from .core import (Action, Model, State, CONTEXTS, Simulator, available, feature
 from .planning import Planner, oracle, loss_support
 from .policies import fixed, heuristic, LinearPolicy, run_episode
 from .risk import expected_shortfall, objective
+from .exact import exact_evaluate
 
 def fit_model(seed, n=1024, truth=Model()):
     """Labelled synthetic development draws; no test outcomes or real calibration."""
@@ -83,7 +84,7 @@ def summarize(rows,alpha,lam):
                 es_bps=expected_shortfall([r["downside"] for r in rows],alpha),
                 objective_bps=objective(rows,alpha,lam))
 
-def main(argv=None):
+def main(argv=None, *, quiet=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed",type=int,default=42)
     parser.add_argument("--episodes",type=int,default=500)
@@ -93,8 +94,11 @@ def main(argv=None):
     parser.add_argument("--lambda",dest="lam",type=float,default=.5)
     parser.add_argument("--output",default="results/smoke.json")
     parser.add_argument("--stress",action="store_true",help="Evaluate clean-trained frozen policies under a corrupted news channel")
+    parser.add_argument("--checkpoint-every",type=int,default=0,help="Exact diagnostic every N updates, including initial/final; 0 disables")
+    parser.add_argument("--learning-rate",type=float,default=.02)
+    parser.add_argument("--trajectories",action="store_true",help="Save paired per-episode terminal metrics and action traces")
     args=parser.parse_args(argv)
-    if args.episodes<1 or args.batches<1 or args.batch_size<2 or not 0<args.alpha<1 or args.lam<0:
+    if args.episodes<1 or args.batches<1 or args.batch_size<2 or not 0<args.alpha<1 or not np.isfinite(args.lam) or args.lam<0 or args.checkpoint_every<0 or not np.isfinite(args.learning_rate) or args.learning_rate<=0:
         parser.error("invalid experiment parameters")
     streams=np.random.SeedSequence(args.seed).spawn(7)
     def seeds(i,n):
@@ -118,33 +122,65 @@ def main(argv=None):
     policies.update(oracle_dp=p0,oracle_risk_dp=p1)
     dim=len(features(State(CONTEXTS[0])))
     histories={}
+    convergence={}
     for name,weight,i in (("E5_rl",0.,4),("E6_risk_rl",l,5)):
         seed=int(seeds(i,1)[0])
         p=LinearPolicy(dim,seed)
-        histories[name]=p.train(truth,synthesis,args.batches,args.batch_size,a,weight,seed=seed)
+        reference=opt0 if weight==0 else opt1
+        checkpoints=[]
+        def checkpoint(batch,policy):
+            if args.checkpoint_every and (batch%args.checkpoint_every==0 or batch==args.batches):
+                row=exact_evaluate(policy,truth,synthesis,a,weight)
+                checkpoints.append(dict(batch=batch,gradient_episodes=batch*args.batch_size,
+                                        total_training_episodes=batch*args.batch_size*(2 if weight else 1),
+                                        objective_bps=row["objective_bps"],es_bps=row["es_bps"],
+                                        optimality_gap_bps=row["objective_bps"]-reference))
+        histories[name]=p.train(truth,synthesis,args.batches,args.batch_size,a,weight,
+                                lr=args.learning_rate,seed=seed,checkpoint=checkpoint)
+        convergence[name]=checkpoints
         policies[name]=p
     report=dict(kind="synthetic_smoke_not_financial_evidence",config=vars(args),
                 exact_model_objectives_bps={"risk_neutral":opt0,"risk_sensitive":opt1},
                 estimated_model={"prior":synthesis.prior,"accuracy":synthesis.accuracy},
                 heuristic={"exposure_threshold":e,"half_life_threshold":d},
-                training=histories,policies={})
+                training=histories,convergence=convergence,policies={},exact_policies={})
     # Independent evaluation action stream; pair within and across stochastic policies.
     evaluation_action_seed = int(seeds(6,1)[0])
     report["rng_protocol"] = "spawned_training_streams_episode_paired_v2"
     report["evaluation_action_seed"] = evaluation_action_seed
     stressed = Model(truth.prior,((.30,.45),*truth.accuracy[1:]))
     for name,p in policies.items():
-        result=summarize(evaluate(p,test,truth,synthesis,action_seed=evaluation_action_seed),a,l)
+        rows=evaluate(p,test,truth,synthesis,action_seed=evaluation_action_seed)
+        result=summarize(rows,a,l)
         result["eta"]=getattr(p,"eta",None)
         report["policies"][name]=result
+        exact=exact_evaluate(p,truth,synthesis,a,l)
+        exact["optimality_gap_bps"]=exact["objective_bps"]-opt1
+        report["exact_policies"][name]=exact
+        if exact["optimality_gap_bps"] < -1e-8:
+            raise ArithmeticError(f"{name} beats the exact population optimum")
+        if args.trajectories:
+            report.setdefault("episodes_clean",{})[name]=rows
         if args.stress:
-            stress=summarize(evaluate(p,test,stressed,synthesis,action_seed=evaluation_action_seed),a,l)
+            stress_rows=evaluate(p,test,stressed,synthesis,action_seed=evaluation_action_seed)
+            stress=summarize(stress_rows,a,l)
             stress["delta_es_bps"]=stress["es_bps"]-result["es_bps"]
             report.setdefault("stress_corrupted_news",{})[name]=stress
+            exact_stress=exact_evaluate(p,stressed,synthesis,a,l)
+            exact_stress["delta_es_bps"]=exact_stress["es_bps"]-exact["es_bps"]
+            report.setdefault("exact_stress_corrupted_news",{})[name]=exact_stress
+            if args.trajectories:
+                report.setdefault("episodes_stress",{})[name]=stress_rows
+    if abs(report["exact_policies"]["oracle_risk_dp"]["objective_bps"]-opt1)>1e-8:
+        raise ArithmeticError("risk-sensitive DP and independent evaluator disagree")
+    neutral=report["exact_policies"]["oracle_dp"]
+    if abs(neutral["mean_cost_bps"]+neutral["mean_regret_bps"]-opt0)>1e-8:
+        raise ArithmeticError("risk-neutral DP and independent evaluator disagree")
     path=Path(args.output)
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
-    print(json.dumps(report["policies"],indent=2))
+    if not quiet:
+        print(json.dumps(report["policies"],indent=2))
     return report
 
 def cli():

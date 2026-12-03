@@ -42,3 +42,10 @@ Implemented: finite synthetic simulator, Gymnasium adapter, empirical ES, exact 
 Not yet implemented: pinned real TradingAgents adapter, real historical calibration, evidence-level claim registry, correlated-error model, full PPO training, robust/dynamic risk, preregistered statistical inference and real-event transfer. The current synthetic model is deliberately small and is an implementation benchmark, not a validated financial simulator.
 
 No licence for new project code has been selected; upstream licence is not a licence grant for this repository.
+
+## Exact diagnostics and multi-seed experiments
+
+    tradingorchrl --seed 42 --episodes 500 --batches 50 --batch-size 256 --checkpoint-every 10 --stress --trajectories --output results/exact42.json
+    tradingorchrl-sweep --seeds 42,44,46 --lambdas 0,0.05,0.1,0.25,0.5,1 --batches 100 --batch-size 512 --output-dir results/phase1b
+
+Every single run now includes independent exact population evaluation of all eleven policies, checks agreement with DP, and reports exact stress ES changes when enabled. Checkpoints use the known simulator only as a diagnostic, not a training signal; do not tune on final reported diagnostics. The sweep exports per-run JSON, exact_points.csv, risk_frontier.csv (across-seed means/SD and sampled nondominated flags), convergence.csv and manifest.json. Optional trajectories preserve paired terminal metrics and action traces. Seed variation includes fitted synthesis variation; exact evaluation eliminates Monte Carlo test noise conditional on each fitted synthesis, not variation across training runs. No confidence intervals or real financial evidence claimed.

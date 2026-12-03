@@ -32,7 +32,9 @@ def run_episode(policy, seed, model, synthesis, *, action_rng=None):
     while not env.finished:
         action = policy(s) if action_rng is None else policy.sample(s, action_rng)
         s,_,_,info = env.step(action)
-    return info
+    return dict(info,scenario_seed=int(seed),context=dict(
+        exposure_bps=s.context.exposure_bps,half_life=s.context.half_life,
+        reliability=s.context.reliability),trace=env.trace)
 
 class LinearPolicy:
     """Masked softmax policy; full-trajectory REINFORCE, not PPO."""
@@ -55,14 +57,16 @@ class LinearPolicy:
         return self.sample(s,self.rng)
 
     def train(self, model, synthesis, batches=30, batch_size=256,
-              alpha=.95, lam=0., lr=.02, seed=0):
+              alpha=.95, lam=0., lr=.02, seed=0, checkpoint=None):
         if batches < 1 or batch_size < 2 or not 0 < alpha < 1 or lam < 0:
             raise ValueError("invalid training configuration")
         env = Simulator(model,synthesis)
         quantile_env_rng, quantile_action_rng, gradient_env_rng, gradient_action_rng = training_streams(seed)
         history = []
         self.eta = 0.
-        for _ in range(batches):
+        if checkpoint is not None:
+            checkpoint(0,self)
+        for batch in range(1,batches+1):
             # Estimate the global threshold from independent on-policy episodes.
             # Keep it fixed for the subsequent score-function update.
             if lam:
@@ -91,5 +95,7 @@ class LinearPolicy:
             # Fixed monetary scale retains relative economic weights.
             gradient = sum(g*(v-b)/160. for (g,_),v,b in zip(records,costs,baseline))/batch_size
             self.weights -= lr*gradient
-            history.append(dict(eta=eta,mean_transformed_cost=float(costs.mean())))
+            history.append(dict(batch=batch,eta=eta,mean_transformed_cost=float(costs.mean())))
+            if checkpoint is not None:
+                checkpoint(batch,self)
         return history
