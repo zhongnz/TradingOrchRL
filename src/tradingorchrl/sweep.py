@@ -42,6 +42,15 @@ def aggregate(points):
             r["nondominated_within_policy"]=flag
     return rows
 
+def prepare_output_dir(path):
+    """Never mix experiment generations or delete existing user outputs."""
+    out=Path(path)
+    out.mkdir(parents=True,exist_ok=True)
+    if any(out.iterdir()):
+        raise ValueError(f"output directory is not empty: {out}; choose a new directory")
+    return out
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds",default="42,44,46")
@@ -62,8 +71,12 @@ def main(argv=None):
             raise ValueError
     except ValueError:
         parser.error("provide unique nonnegative seeds and finite nonnegative lambdas")
-    out=Path(args.output_dir)
-    out.mkdir(parents=True,exist_ok=True)
+    if not 0<args.alpha<1 or args.episodes<1 or args.batches<1 or args.batch_size<2 or args.checkpoint_every<0 or not math.isfinite(args.learning_rate) or args.learning_rate<=0:
+        parser.error("invalid experiment parameters")
+    try:
+        out=prepare_output_dir(args.output_dir)
+    except (OSError,ValueError) as exc:
+        parser.error(str(exc))
     points=[]
     curves=[]
     for seed in seeds:

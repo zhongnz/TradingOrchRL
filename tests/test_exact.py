@@ -61,3 +61,19 @@ def test_frontier_aggregation():
     result=aggregate(rows)
     assert [r["nondominated_within_policy"] for r in result]==[True,True,False]
     assert all(r["seeds"]==2 for r in result)
+
+
+@pytest.mark.parametrize("alpha,expected",[
+    (math.nextafter(.95,0.),0.),
+    (.95,0.),
+    (math.nextafter(.95,1.),1.20),
+    (.95+5e-15,1.20),
+])
+def test_var_boundary_no_tolerance(alpha,expected):
+    var,es=weighted_tail({0.:.95,1.20:.05},alpha)
+    assert var==expected
+    assert es==pytest.approx(1.20)
+
+
+def test_var_ignores_zero_mass_atoms():
+    assert weighted_tail({-10.:0.,0.:.5,1.20:.5,99.:0.},.5)==pytest.approx((0.,1.20))

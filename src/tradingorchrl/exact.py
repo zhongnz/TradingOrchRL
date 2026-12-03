@@ -28,13 +28,20 @@ def weighted_tail(atoms, alpha=.95):
         left-=take
         if left<=0:
             break
-    cumulative=0.
+    # The lower quantile is discontinuous at CDF boundaries. Do not
+    # apply a tolerance to this inequality: it can select a lower atom.
+    # Sum prefixes accurately and compare against the represented total mass.
+    prefix=[]
     quantile=None
     for loss,p in sorted(atoms.items()):
-        cumulative+=p
-        if cumulative >= alpha*total-1e-14:
+        if p==0:
+            continue
+        prefix.append(p)
+        if math.fsum(prefix) >= alpha*total:
             quantile=loss
             break
+    if quantile is None:
+        raise ArithmeticError("could not locate loss quantile")
     return float(quantile),float(math.fsum(terms)/mass)
 
 def probabilities(policy,s):
