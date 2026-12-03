@@ -124,5 +124,8 @@ def main(argv=None):
     print(json.dumps(report["policies"],indent=2))
     return report
 
-if __name__=="__main__":
+def cli():
     main()
+
+if __name__=="__main__":
+    cli()
