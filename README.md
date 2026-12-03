@@ -51,3 +51,9 @@ No licence for new project code has been selected; upstream licence is not a lic
 Every single run now includes independent exact population evaluation of all eleven policies, checks agreement with DP, and reports exact stress ES changes when enabled. Checkpoints use the known simulator only as a diagnostic, not a training signal; do not tune on final reported diagnostics. The sweep exports per-run JSON, exact_points.csv, risk_frontier.csv (across-seed means/SD and sampled nondominated flags), convergence.csv, standalone SVG plots and manifest.json. Optional trajectories preserve paired terminal metrics and action traces. Seed variation includes fitted synthesis variation; exact evaluation eliminates Monte Carlo test noise conditional on each fitted synthesis, not variation across training runs. No confidence intervals or real financial evidence claimed.
 
 Use a fresh or empty output directory for each sweep. Nonempty directories are rejected before any experiment runs; existing results are never deleted or overwritten by the sweep. The manifest is written only after successful completion.
+
+## Diagnose RL optimality gaps
+
+    tradingorchrl-diagnose --seed 42 --lambda 0.5 --updates 100 --batch-size 256 --learning-rate 0.02 --output results/diagnostics42.json
+
+Compares sampled REINFORCE with a privileged exact-gradient control at the same linear architecture, initialization, gradient scaling, learning rate and update count. The latter uses the true simulator likelihoods and exact global VaR and is not a fair model-free competitor. Also reports immediate STOP, oracle initial actions and occupancy-weighted oracle imitation (greedy and stochastic) as capacity probes. Imitation success demonstrates a reachable representation; failure does not prove linear incapacity. Differences between exact and sampled updates can include quantile estimation error. No hyperparameters are tuned on the diagnostic here.
