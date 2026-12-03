@@ -20,11 +20,18 @@ def heuristic(s, exposure=200, deadline=4):
             return Action.VERIFY
     return Action.STOP
 
-def run_episode(policy, seed, model, synthesis):
+def training_streams(seed):
+    """Distinct RNG substreams for quantile and gradient environments/actions."""
+    return tuple(np.random.default_rng(child)
+                 for child in np.random.SeedSequence(seed).spawn(4))
+
+
+def run_episode(policy, seed, model, synthesis, *, action_rng=None):
     env = Simulator(model,synthesis)
     s = env.reset(seed)
     while not env.finished:
-        s,_,_,info = env.step(policy(s))
+        action = policy(s) if action_rng is None else policy.sample(s, action_rng)
+        s,_,_,info = env.step(action)
     return info
 
 class LinearPolicy:
@@ -40,33 +47,39 @@ class LinearPolicy:
         p = np.exp(logits-logits.max())
         return x,valid,p/p.sum()
 
-    def __call__(self,s):
+    def sample(self,s,rng):
         _,valid,p = self.distribution(s)
-        return Action(self.rng.choice(valid,p=p))
+        return Action(rng.choice(valid,p=p))
+
+    def __call__(self,s):
+        return self.sample(s,self.rng)
 
     def train(self, model, synthesis, batches=30, batch_size=256,
               alpha=.95, lam=0., lr=.02, seed=0):
         if batches < 1 or batch_size < 2 or not 0 < alpha < 1 or lam < 0:
             raise ValueError("invalid training configuration")
         env = Simulator(model,synthesis)
-        rng = np.random.default_rng(seed)
+        quantile_env_rng, quantile_action_rng, gradient_env_rng, gradient_action_rng = training_streams(seed)
         history = []
         self.eta = 0.
         for _ in range(batches):
             # Estimate the global threshold from independent on-policy episodes.
             # Keep it fixed for the subsequent score-function update.
             if lam:
-                calibration = [run_episode(self,int(rng.integers(0,2**31)),model,synthesis)["downside"]
-                               for _ in range(batch_size)]
+                calibration = [
+                    run_episode(self,int(quantile_env_rng.integers(0,2**63-1)),model,synthesis,
+                                action_rng=quantile_action_rng)["downside"]
+                    for _ in range(batch_size)
+                ]
                 self.eta = float(np.quantile(calibration,alpha,method="inverted_cdf"))
             eta = self.eta
             records = []
             for _ in range(batch_size):
-                s = env.reset(int(rng.integers(0,2**31)))
+                s = env.reset(int(gradient_env_rng.integers(0,2**63-1)))
                 grad = np.zeros_like(self.weights)
                 while not env.finished:
                     x,valid,p = self.distribution(s)
-                    a = int(self.rng.choice(valid,p=p))
+                    a = int(gradient_action_rng.choice(valid,p=p))
                     grad[valid] -= p[:,None]*x
                     grad[a] += x
                     s,_,_,info = env.step(a)

@@ -24,7 +24,20 @@ def fit_model(seed, n=1024, truth=Model()):
     acc = counts[:,:,0]/counts.sum(axis=2)
     return Model(positives/(n+2),tuple(map(tuple,acc.tolist())))
 
-def evaluate(policy,seeds,truth,synthesis):
+def evaluate(policy,seeds,truth,synthesis,*,action_seed=None):
+    """Pair exogenous scenario and policy noise separately by episode index.
+
+    A fresh action RNG per episode prevents variable trajectory lengths from
+    shifting later clean/stress pairs. Matching uniforms does not require
+    matching actions when observations or available actions differ.
+    """
+    if isinstance(policy,LinearPolicy):
+        if action_seed is None:
+            raise ValueError("stochastic evaluation requires an independent action seed")
+        children = np.random.SeedSequence(action_seed).spawn(len(seeds))
+        return [run_episode(policy,int(seed),truth,synthesis,
+                            action_rng=np.random.default_rng(child))
+                for seed,child in zip(seeds,children)]
     return [run_episode(policy,int(seed),truth,synthesis) for seed in seeds]
 
 def macro(arm):
@@ -115,18 +128,17 @@ def main(argv=None):
                 estimated_model={"prior":synthesis.prior,"accuracy":synthesis.accuracy},
                 heuristic={"exposure_threshold":e,"half_life_threshold":d},
                 training=histories,policies={})
-    # Separate evaluation RNG for stochastic policies; replay identical draws under stress.
+    # Independent evaluation action stream; pair within and across stochastic policies.
+    evaluation_action_seed = int(seeds(6,1)[0])
+    report["rng_protocol"] = "spawned_training_streams_episode_paired_v2"
+    report["evaluation_action_seed"] = evaluation_action_seed
     stressed = Model(truth.prior,((.30,.45),*truth.accuracy[1:]))
     for name,p in policies.items():
-        if isinstance(p,LinearPolicy):
-            p.rng = np.random.default_rng(args.seed+901)
-        result=summarize(evaluate(p,test,truth,synthesis),a,l)
+        result=summarize(evaluate(p,test,truth,synthesis,action_seed=evaluation_action_seed),a,l)
         result["eta"]=getattr(p,"eta",None)
         report["policies"][name]=result
         if args.stress:
-            if isinstance(p,LinearPolicy):
-                p.rng = np.random.default_rng(args.seed+901)
-            stress=summarize(evaluate(p,test,stressed,synthesis),a,l)
+            stress=summarize(evaluate(p,test,stressed,synthesis,action_seed=evaluation_action_seed),a,l)
             stress["delta_es_bps"]=stress["es_bps"]-result["es_bps"]
             report.setdefault("stress_corrupted_news",{})[name]=stress
     path=Path(args.output)
