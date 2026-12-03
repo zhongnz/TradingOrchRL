@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import numpy as np
 from .experiment import main as experiment
+from .plots import plot_frontier, plot_convergence
 
 def write_csv(path,rows):
     if not rows:
@@ -86,7 +87,11 @@ def main(argv=None):
                     curves.append({"seed":seed,"lambda":lam,"policy":name,**c})
             print(f"Completed synthetic seed={seed} lambda={lam}",flush=True)
     write_csv(out/"exact_points.csv",points)
-    write_csv(out/"risk_frontier.csv",aggregate(points))
+    frontier=aggregate(points)
+    write_csv(out/"risk_frontier.csv",frontier)
+    plot_frontier(out/"risk_frontier.svg",frontier)
+    if curves:
+        plot_convergence(out/"convergence.svg",curves)
     write_csv(out/"convergence.csv",curves)
     (out/"manifest.json").write_text(json.dumps(dict(config=vars(args),
         note="Exact conditional-on-fitted-synthesis simulator results; across-seed SD is not a confidence interval. No real financial validation.",

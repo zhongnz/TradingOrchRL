@@ -14,3 +14,7 @@ jobs:
       - run: pytest -q
       - run: tradingorchrl --episodes 16 --batches 1 --batch-size 16 --stress --checkpoint-every 1 --trajectories --output results/ci.json
       - run: tradingorchrl-sweep --seeds 42,44 --lambdas 0,0.5 --episodes 16 --batches 1 --batch-size 16 --output-dir results/ci-sweep
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-diagnostics
+          path: results/

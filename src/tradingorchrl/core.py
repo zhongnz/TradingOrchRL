@@ -126,6 +126,7 @@ class Simulator:
         if self.finished:
             raise RuntimeError("episode already ended")
         a = Action(action)
+        before = self.state
         blocked = a not in available(self.state)
         if blocked:
             cost = BLOCK_COST
@@ -140,7 +141,9 @@ class Simulator:
             done = done_after(a,self.state)
         self.cost += cost
         self.finished = done
-        self.trace.append(dict(action=a.name,blocked=blocked,cost=cost,elapsed=self.state.elapsed))
+        self.trace.append(dict(action=a.name,blocked=blocked,cost=cost,elapsed=self.state.elapsed,
+                               signals_before=before.signals,signals_after=self.state.signals,
+                               elapsed_before=before.elapsed))
         info = dict(blocked=blocked,cost=cost)
         reward = -cost
         if done:
