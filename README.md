@@ -37,7 +37,7 @@ The primary objective is E[C + D] + lambda ES_alpha(L_down). Delay is represente
 
 ## Status
 
-Implemented: finite synthetic simulator, Gymnasium adapter, empirical ES, exact fixed-threshold DP and support search, myopic policies, simple contextual macro-bandit, masked trajectory REINFORCE, synthetic model fitting, reproducible CLI and test suite.
+Implemented: finite synthetic simulator, Gymnasium adapter, empirical ES, exact fixed-threshold DP and support search, myopic policies, simple contextual macro-bandit, masked trajectory REINFORCE, synthetic model fitting, reproducible CLI, optional corrupted-news stress test and test suite.
 
 Not yet implemented: pinned real TradingAgents adapter, real historical calibration, evidence-level claim registry, correlated-error model, full PPO training, robust/dynamic risk, preregistered statistical inference and real-event transfer. The current synthetic model is deliberately small and is an implementation benchmark, not a validated financial simulator.
 

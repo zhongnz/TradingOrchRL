@@ -51,7 +51,15 @@ class LinearPolicy:
         env = Simulator(model,synthesis)
         rng = np.random.default_rng(seed)
         history = []
+        self.eta = 0.
         for _ in range(batches):
+            # Estimate the global threshold from independent on-policy episodes.
+            # Keep it fixed for the subsequent score-function update.
+            if lam:
+                calibration = [run_episode(self,int(rng.integers(0,2**31)),model,synthesis)["downside"]
+                               for _ in range(batch_size)]
+                self.eta = float(np.quantile(calibration,alpha,method="inverted_cdf"))
+            eta = self.eta
             records = []
             for _ in range(batch_size):
                 s = env.reset(int(rng.integers(0,2**31)))
@@ -63,8 +71,6 @@ class LinearPolicy:
                     grad[a] += x
                     s,_,_,info = env.step(a)
                 records.append((grad,info))
-            losses = [r["downside"] for _,r in records]
-            eta = float(np.quantile(losses,alpha,method="inverted_cdf")) if lam else 0.
             costs = np.array([r["total_cost"]+r["regret"]+ru_penalty(r["downside"],eta,alpha,lam)
                               for _,r in records])
             # Leave-one-out baseline avoids using a trajectory's own cost as baseline.

@@ -79,6 +79,7 @@ def main(argv=None):
     parser.add_argument("--alpha",type=float,default=.95)
     parser.add_argument("--lambda",dest="lam",type=float,default=.5)
     parser.add_argument("--output",default="results/smoke.json")
+    parser.add_argument("--stress",action="store_true",help="Evaluate clean-trained frozen policies under a corrupted news channel")
     args=parser.parse_args(argv)
     if args.episodes<1 or args.batches<1 or args.batch_size<2 or not 0<args.alpha<1 or args.lam<0:
         parser.error("invalid experiment parameters")
@@ -114,10 +115,20 @@ def main(argv=None):
                 estimated_model={"prior":synthesis.prior,"accuracy":synthesis.accuracy},
                 heuristic={"exposure_threshold":e,"half_life_threshold":d},
                 training=histories,policies={})
+    # Separate evaluation RNG for stochastic policies; replay identical draws under stress.
+    stressed = Model(truth.prior,((.30,.45),*truth.accuracy[1:]))
     for name,p in policies.items():
+        if isinstance(p,LinearPolicy):
+            p.rng = np.random.default_rng(args.seed+901)
         result=summarize(evaluate(p,test,truth,synthesis),a,l)
         result["eta"]=getattr(p,"eta",None)
         report["policies"][name]=result
+        if args.stress:
+            if isinstance(p,LinearPolicy):
+                p.rng = np.random.default_rng(args.seed+901)
+            stress=summarize(evaluate(p,test,stressed,synthesis),a,l)
+            stress["delta_es_bps"]=stress["es_bps"]-result["es_bps"]
+            report.setdefault("stress_corrupted_news",{})[name]=stress
     path=Path(args.output)
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
