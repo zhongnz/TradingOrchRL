@@ -8,8 +8,10 @@ from tradingorchrl.condition import run
 
 TEXT=("Document Exhibit 99.1 Apple Inc. CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS (Unaudited) "
       "(In millions) Three Months Ended December 28, 2024 December 30, 2023 "
-      "Total net sales (1) 124,300 119,575 Net income $ 36,330 $ 33,916 "
-      "Operating income 42,832 40,373 Greater China 18,513 20,819 Services 26,340 23,117 "
+       "Services 26,340 23,117 Total net sales (1) 124,300 119,575 "
+      "Cost of sales: Services 6,578 6,280 Net income $ 36,330 $ 33,916 "
+      "Operating income 42,832 40,373 (1) Net sales by reportable segment: Greater China 18,513 20,819 "
+      "(1) Net sales by category: Services 26,340 23,117 "
       "Total net sales $ 124,300 $ 119,575 "
       "CONDENSED CONSOLIDATED BALANCE SHEETS "
       "CONDENSED CONSOLIDATED STATEMENTS OF CASH FLOWS (Unaudited) (In millions) "
@@ -22,6 +24,8 @@ def test_primary_encoder_preserves_provenance_and_scope():
     f=primary_features(state())["facts"]
     assert len(f)==6
     assert f["revenue"]["current"]=="124300"
+    assert f["services_revenue"]["current"]=="26340"
+    assert f["china_revenue"]["current"]=="18513"
     assert f["operating_cash_flow"]["yoy"]==pytest.approx(29935/39895-1)
     assert f["operating_cash_flow"]["source_excerpt"] in TEXT
     assert f["revenue"]["source_id"]=="S"
