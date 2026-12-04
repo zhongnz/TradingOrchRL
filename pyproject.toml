@@ -18,6 +18,7 @@ rl = ["gymnasium>=0.29,<2", "stable-baselines3>=2.3,<3", "sb3-contrib>=2.3,<3"]
 tradingorchrl = "tradingorchrl.experiment:cli"
 tradingorchrl-sweep = "tradingorchrl.sweep:cli"
 tradingorchrl-diagnose = "tradingorchrl.diagnostics:cli"
+tradingorchrl-calibrate = "tradingorchrl.calibration:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -57,3 +57,19 @@ Use a fresh or empty output directory for each sweep. Nonempty directories are r
     tradingorchrl-diagnose --seed 42 --lambda 0.5 --updates 100 --batch-size 256 --learning-rate 0.02 --output results/diagnostics42.json
 
 Compares sampled REINFORCE with a privileged exact-gradient control at the same linear architecture, initialization, gradient scaling, learning rate and update count. The latter uses the true simulator likelihoods and exact global VaR and is not a fair model-free competitor. Also reports immediate STOP, oracle initial actions and occupancy-weighted oracle imitation (greedy and stochastic) as capacity probes. Imitation success demonstrates a reachable representation; failure does not prove linear incapacity. Differences between exact and sampled updates can include quantile estimation error. No hyperparameters are tuned on the diagnostic here.
+
+## Phase 2 empirical development pilot
+
+F0 remains unchanged. See [empirical pilot protocol](docs/06_empirical_pilot.md). The new calibration CLI collects five SEC 8-K earnings events into hashed snapshots, then runs isolated native TradingAgents news/fundamental workers with a frozen tool dispatcher. No upstream vendor tools are executed. Sentiment is excluded (upstream prefetches live feeds). Market adapter requires externally supplied archived market snapshots. The SEC pilot assumes availability at acceptance plus 24 hours, explicitly not verified publication. No empirical calibration claim until independent labels and reviewed point-in-time data exist.
+
+Use Python 3.11+ in a separate empirical environment:
+
+    pip install -e ".[test]"
+    pip install "tradingagents @ git+https://github.com/TauricResearch/TradingAgents.git@c4544913a14ed3df5f1ed7b9e8483270ce20682a"
+
+Set SEC_USER_AGENT to your real name/organisation and contact email, and OPENAI_API_KEY locally (never commit either). Collect and inspect the snapshots first:
+
+    tradingorchrl-calibrate collect --output-dir results/sec-pilot
+    tradingorchrl-calibrate run --events results/sec-pilot --output-dir results/native-pilot --model YOUR_MODEL_ID --allow-assumed-availability --execute-paid
+
+Second command can incur API charges (30 native worker invocations, up to 3 model turns each at default max-rounds). It does not enforce a hard dollar budget. Use a provider-side spending cap; select a compatible model and record its version. Native integration needs local dependency/provider validation. Output directories must be empty. Manual claim labels are queued, not generated as truth. No live trading.
