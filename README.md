@@ -126,3 +126,16 @@ Run a no-API diagnostic (optional --xbrl results/apple-xbrl/xbrl_snapshot.json a
     tradingorchrl-replay --event results/sec-pilot/AAPL.json --terms benchmarks/corporate_earnings/replay_terms_example.json --outcomes benchmarks/corporate_earnings/replay_outcomes_example_PRIVATE.json --output-dir results/apple-replay --allow-assumed-availability
 
 Scenario probabilities, hedge fees, delay, exposure and acquisition costs are hypothetical. The replay is NOT a historical backtest or empirically calibrated RL environment. The policy sees only acquired channels; the outcome distribution is evaluated after terminal hold/hedge. Immediate hold, immediate hedge, a fixed market rule and acquire-all-then-same-rule are diagnostic controls, not validated strategies. No model calls or real trades. See docs/09_complementary_channels.md.
+
+
+## Phase 2F: evidence-conditioned decisions and value of information
+
+The joint finite model supports dependent observations, explicit acquired-unavailable states, and common terminal optimisation at a single episode-level precommitment CVaR threshold. Four hypothetical scenarios test no information, redundant evidence, complementary information (XOR positive control), and missing verification. Exact DP enumerates all attainable loss atoms for the global threshold. Myopic/fixed/stop policies use a loss-atom candidate sweep, not an exact optimiser over heuristic threshold families.
+
+    tradingorchrl-voi --terms benchmarks/corporate_earnings/replay_terms_example.json --models benchmarks/corporate_earnings/voi_models_example.json --output-dir results/voi-development
+
+Then replay the actual Apple frozen primary and XBRL evidence with hypothetical model and feature rules. Fixed acquisition deliberately exercises both channels even if the optimal planner would stop earlier:
+
+    tradingorchrl-condition --event results/sec-pilot/AAPL.json --xbrl results/apple-xbrl/xbrl_snapshot.json --terms benchmarks/corporate_earnings/replay_terms_example.json --model benchmarks/corporate_earnings/condition_model_example.json --rules benchmarks/corporate_earnings/condition_rules_example.json --mode fixed --lambda 0.5 --output-dir results/apple-conditioned-fixed --allow-assumed-availability
+
+Repeat with --mode exact and a fresh output directory results/apple-conditioned-exact. Neither command needs an API key. The real bridge encodes only acquired observations; Apple-specific extraction is deliberately narrow. It does not read the evaluation inventory or private reconciliation file. Out-of-support evidence results in abstention. Missing market data is marginalised before planning. Actual market data and outcome labels are still needed; hypothetical posterior probabilities are NOT empirical estimates. See docs/10_evidence_conditioned_decisions.md.

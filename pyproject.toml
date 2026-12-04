@@ -24,6 +24,7 @@ tradingorchrl-evaluate = "tradingorchrl.evaluate_reports:cli"
 tradingorchrl-channels = "tradingorchrl.channels:cli"
 tradingorchrl-replay = "tradingorchrl.replay:cli"
 tradingorchrl-voi = "tradingorchrl.voi:cli"
+tradingorchrl-condition = "tradingorchrl.condition:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
