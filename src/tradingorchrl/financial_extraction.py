@@ -55,6 +55,9 @@ def extract(event,entry,mapping):
             raise ValueError("current/prior period mismatch")
         if (periods["prior"]["start"] is None)!=(periods["current"]["start"] is None):
             raise ValueError("inconsistent duration/instant period")
+        concepts=spec.get("xbrl_concepts",[])
+        if not isinstance(concepts,list) or any(not isinstance(c,str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*",c) for c in concepts) or len(set(concepts))!=len(concepts):
+            raise ValueError("invalid XBRL concept map")
         source=by_source.get(spec["source_id"])
         if source is None:
             raise ValueError("source not in frozen event")
@@ -82,9 +85,6 @@ def extract(event,entry,mapping):
         current,prior=v
         # Explicit concept mapping is optional. A reviewer must establish
         # semantic equivalence; never infer bank revenue/segments by name.
-        concepts=spec.get("xbrl_concepts",[])
-        if not isinstance(concepts,list) or len(set(concepts))!=len(concepts) or any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*",c) for c in concepts):
-            raise ValueError("invalid XBRL concept map")
         results.append(dict(metric_id=key,status="available",source_id=source.source_id,
             source_sha256=source.sha256,source_excerpt=m[0],scope=spec["scope"],unit=spec["unit"],
             periods=periods,current=str(current),prior=str(prior),
@@ -103,10 +103,18 @@ def requests(rows):
                             start=period["start"],end=period["end"]))
     return out
 
+def requests_from_mapping(mapping):
+    """Predeclared requests do not depend on whether primary extraction succeeded."""
+    rows=[dict(metric_id=s["metric_id"],status="available",unit=s["unit"],periods=s["periods"],
+               xbrl_concepts=s.get("xbrl_concepts",[])) for s in mapping["metrics"]]
+    return requests(rows)
+
 def reconcile_rows(rows,selected):
     by_id={r["metric_id"]+"_"+p:(r,p) for r in rows if r["status"]=="available" for p in ("current","prior")}
     out=[]
     for s in selected:
+        if s["fact_id"] not in by_id:
+            out.append(dict(fact_id=s["fact_id"],status="primary_unavailable"));continue
         row,p=by_id[s["fact_id"]]
         result=dict(fact_id=s["fact_id"],status=s["status"])
         if s["status"]=="available":
@@ -137,7 +145,7 @@ def build(split_dir,mappings_path,out,client=None):
         if client is None:
             continue
         try:
-            req=requests(rows)
+            req=requests_from_mapping(by_id[e.event_id])
             if not req:
                 selected=[]
             else:

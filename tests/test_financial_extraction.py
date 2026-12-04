@@ -34,3 +34,12 @@ def test_reject_ambiguous_rows_and_wrong_period():
     m["metrics"][0]["periods"]["current"]["end"]="2025-12-31"
     with pytest.raises(ValueError,match="invalid period"):
         extract(e,entry,m)
+
+
+def test_xbrl_requests_independent_of_extraction_success():
+    from tradingorchrl.financial_extraction import requests_from_mapping
+    e,entry,m=fixture("Income Statement In millions Q1 2025 Q1 2024 Revenue not available Costs")
+    rows=extract(e,entry,m)
+    assert rows[0]["status"]=="unavailable"
+    assert len(requests_from_mapping(m))==2
+    assert reconcile_rows(rows,[dict(fact_id="revenue_current",status="available",selected={"value":"100"})])[0]["status"]=="primary_unavailable"

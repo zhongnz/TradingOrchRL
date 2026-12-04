@@ -38,3 +38,18 @@ def test_equal_open_not_executable():
     e.as_of=c[6]["open_at"].isoformat()
     _,labels=event_market(e,c,b,lookback=3,horizons=(1,),delays=(0,))
     assert labels[0]["entry_session"]==c[7]["session"]
+
+
+def test_common_exit_paths_and_reduction():
+    from tradingorchrl.market_outcomes import common_exit_paths,reduction_pnl_bps
+    e,c,b=fixture()
+    paths=common_exit_paths(e,c,b,horizons=(1,5),delays=(0,1440))
+    assert paths[0]["executions"][1]["status"]=="not_feasible_before_exit"
+    p=paths[1]
+    assert p["mark_price"]==106 and p["exit_price"]==111
+    assert p["executions"][1]["execution_price"]==107
+    assert reduction_pnl_bps(p,0,500,0)==pytest.approx(500*(111/106-1))
+    assert reduction_pnl_bps(p,0,500,1)==pytest.approx(0)
+    assert reduction_pnl_bps(p,1440,500,.5)==pytest.approx(500*.5*((111/106-1)+(107/106-1)))
+    with pytest.raises(ValueError):
+        reduction_pnl_bps(paths[0],1440,500,1)

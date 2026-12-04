@@ -116,6 +116,66 @@ def event_market(event,calendar,bars,*,lookback=21,horizons=(1,5,20),delays=(0,3
             labels.append(row)
     return features,labels
 
+def common_exit_paths(event,calendar,bars,*,horizons=(1,5,20),delays=(0,30,60),label_boundary=None):
+    """Common reference mark and exit for all delay alternatives.
+
+    Model an existing position marked at the first open after cutoff.
+    Future prices are evaluator-only. No execution or fee estimates.
+    """
+    cutoff=timestamp(event.as_of)
+    opens=[s["open_at"] for s in calendar]
+    start=bisect_right(opens,cutoff)
+    boundary=timestamp(label_boundary) if label_boundary else None
+    paths=[]
+    for h in horizons:
+        window=calendar[start:start+h]
+        base=dict(horizon_sessions=h,status="unavailable")
+        if len(window)!=h:
+            paths.append(dict(**base,reason="calendar_horizon_incomplete"));continue
+        if boundary and window[-1]["close_at"]>=boundary:
+            paths.append(dict(**base,reason="crosses_split_boundary"));continue
+        values=[bars.get((event.ticker,s["session"])) for s in window]
+        if any(v is None for v in values):
+            paths.append(dict(**base,reason="missing_bar"));continue
+        if any(v["corporate_action"]!="none" or v["volume"]<=0 for v in values):
+            paths.append(dict(**base,reason="corporate_action_or_nontrading"));continue
+        available=max(v["available_at"] for v in values)
+        if boundary and available>=boundary:
+            paths.append(dict(**base,reason="label_not_available_before_split"));continue
+        mark,exit=values[0]["open"],values[-1]["close"]
+        executions=[]
+        for delay in delays:
+            decision=cutoff+timedelta(minutes=delay)
+            j=bisect_right(opens,decision)
+            if j>=start+h:
+                executions.append(dict(delay_minutes=delay,decision_at=decision.isoformat(),status="not_feasible_before_exit"))
+            else:
+                executions.append(dict(delay_minutes=delay,decision_at=decision.isoformat(),status="available",
+                    execution_at=calendar[j]["open_at"].isoformat(),execution_price=values[j-start]["open"]))
+        paths.append(dict(horizon_sessions=h,status="available",mark_at=window[0]["open_at"].isoformat(),
+            mark_price=mark,exit_at=window[-1]["close_at"].isoformat(),exit_price=exit,
+            hold_price_return=exit/mark-1,label_available_at=available.isoformat(),executions=executions))
+    return paths
+
+def reduction_pnl_bps(path,delay_minutes,exposure_bps,fraction,fee_bps=0.):
+    """Diagnostic marked-position P&L, same terminal time for all actions.
+
+    Fee on reduced execution notional, no assumption of reinvestment or fill.
+    """
+    if any(isinstance(x,bool) or not isinstance(x,(int,float)) or not math.isfinite(x) for x in (exposure_bps,fraction,fee_bps)):
+        raise ValueError("finite economic terms required")
+    if not 0<=exposure_bps<=10000 or not 0<=fraction<=1 or fee_bps<0 or path["status"]!="available":
+        raise ValueError("invalid economics or path unavailable")
+    mark,exit=path["mark_price"],path["exit_price"]
+    hold=exposure_bps*(exit/mark-1)
+    if fraction==0:
+        return hold
+    execution=next((x for x in path["executions"] if x["delay_minutes"]==delay_minutes),None)
+    if not execution or execution["status"]!="available":
+        raise ValueError("mitigation not feasible before common exit")
+    price=execution["execution_price"]
+    return exposure_bps*((1-fraction)*(exit/mark-1)+fraction*(price/mark-1)-fraction*price/mark*fee_bps/10000)
+
 def build(split_dir,calendar_path,bars_path,public_dir,private_dir,*,provider,archive_id,calendar_id,allow_assumed=False):
     if not allow_assumed or not all(x.strip() for x in (provider,archive_id,calendar_id)):
         raise ValueError("explicit assumed availability and provider/calendar provenance required")
@@ -132,14 +192,15 @@ def build(split_dir,calendar_path,bars_path,public_dir,private_dir,*,provider,ar
         public.append(dict(event_id=e.event_id,event_sha256=entry["sha256"],as_of=e.as_of,ticker=e.ticker,
             provider=provider,archive_id=archive_id,calendar_id=calendar_id,
             availability_basis="user_supplied_assumed",price_basis="unadjusted_close",**features))
-        private.append(dict(event_id=e.event_id,event_sha256=entry["sha256"],labels=labels))
+        private.append(dict(event_id=e.event_id,event_sha256=entry["sha256"],labels=labels,
+            common_exit_paths=common_exit_paths(e,calendar,bars,label_boundary=m["label_boundary"])))
     pub=prepare_output_dir(public_dir);priv=prepare_output_dir(private_dir)
     atomic_json(pub/"market_features.json",dict(kind="market_features_v1",split=m["split"],events=public,
         note="Strict completed sessions only. Missing or corporate-action lookback yields unavailable."))
     atomic_json(priv/"outcomes_PRIVATE.json",dict(kind="market_price_outcomes_v1",split=m["split"],
         bars_sha256=sha(bars_path),calendar_sha256=sha(calendar_path),dataset_sha256=fingerprint(m),
         provider=provider,archive_id=archive_id,calendar_id=calendar_id,events=private,
-        note="Gross open-to-close price returns; no executable fill guarantee, transaction costs or dividends. Private evaluator only."))
+        note="Gross price returns plus common-mark/common-exit paths; no executable fill guarantee, estimated transaction costs or dividends. Private evaluator only."))
     return dict(events=len(public),feature_available=sum(x["status"]=="available" for x in public),
                 labels_available=sum(y["status"]=="available" for x in private for y in x["labels"]),
                 labels_requested=sum(len(x["labels"]) for x in private))
