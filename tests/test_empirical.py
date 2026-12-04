@@ -61,3 +61,31 @@ def test_branch_isolation(tmp_path):
     assert len(runs)==6
     rows=[json.loads((tmp_path/"runs"/name).read_text()) for name in runs]
     assert [r["report"] for r in rows]==["0","0","0","1","0","1"]
+
+
+def test_oversize_submission_uses_only_indexed_documents():
+    from tradingorchrl.edgar import ResponseTooLarge
+    seen=[]
+    def fetch(url):
+        seen.append(url)
+        if url.endswith(".txt"):
+            raise ResponseTooLarge("SEC response exceeds size limit")
+        if url.endswith("-index.htm"):
+            return b"""<table summary="Document Format Files"><tr><th>Seq</th></tr>
+              <tr><td>1</td><td>8-K</td><td><a href="/ix?doc=foo">a.htm</a></td><td>8-K</td><td>100</td></tr>
+              <tr><td>2</td><td>Press release</td><td><a href="release.htm">release.htm</a></td><td>EX-99.1</td><td>200</td></tr>
+              <tr><td>3</td><td>Image</td><td>graphic.jpg</td><td>GRAPHIC</td><td>300</td></tr></table>"""
+        if url.endswith("/a.htm"):
+            return b"<html><p>Quarterly earnings.</p></html>"
+        if url.endswith("/release.htm"):
+            return b"<html><p>Revenue rose.</p></html>"
+        raise AssertionError(url)
+    row=dict(accessionNumber="0000320193-25-000001",acceptanceDateTime="2025-01-01T12:00:00Z",primaryDocument="a.htm")
+    e=Edgar("Test test@example.org",fetch=fetch).collect("AAPL","320193",row)
+    assert [s.text for s in e.sources]==["Quarterly earnings.","Revenue rose."]
+    assert len(seen)==4 and all("graphic.jpg" not in url for url in seen)
+    assert e.sources[1].url.endswith("release.htm")
+    assert e.sources[1].source_id.endswith(":doc:2")
+    assert e.as_of=="2025-01-02T12:00:00+00:00"
+    with pytest.raises(ValueError,match="primary/earnings exhibit"):
+        Edgar("Test test@example.org",fetch=fetch).collect("AAPL","320193",{**row,"primaryDocument":"wrong.htm"})

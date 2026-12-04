@@ -38,3 +38,33 @@ def test_split_boundary():
     assert partition("2025-09-30T23:59:59Z",u)=="development"
     assert partition(u["validation_start"],u)=="validation"
     assert partition(u["test_start"],u)=="test"
+
+
+def test_retry_reuses_success_without_refetch(tmp_path):
+    class Two(Fake):
+        def filings(self,cik,start,end):
+            first=super().filings(cik,start,end)[0]
+            return [first,{**first,"accessionNumber":"0000320193-25-000008"}]
+        def collect(self,ticker,cik,row):
+            if row["accessionNumber"].endswith("000008"):
+                raise ValueError("simulated failure")
+            return super().collect(ticker,cik,row)
+    p=plan(universe(),Two())
+    old=tmp_path/"old"
+    m=collect(p,old,Two())
+    assert len(m["events"])==len(m["failures"])==1
+    before=(old/m["events"][0]["path"]).read_bytes()
+    class Retry(Fake):
+        def collect(self,ticker,cik,row):
+            assert row["accessionNumber"].endswith("000008")
+            return super().collect(ticker,cik,row)
+    new=tmp_path/"new"
+    n=collect(p,new,Retry(),retry_from=old)
+    assert not n["failures"] and n["reused_events"]==1 and len(n["events"])==2
+    assert n["events"][0]==m["events"][0]
+    assert (old/m["events"][0]["path"]).read_bytes()==before
+    assert (new/n["events"][0]["path"]).read_bytes()==before
+    assert len(json.loads((new/"review_queue.json").read_text()))==2
+    (old/m["events"][0]["path"]).write_text("{}")
+    with pytest.raises((ValueError,TypeError,KeyError)):
+        collect(p,tmp_path/"bad",Retry(),retry_from=old)

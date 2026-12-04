@@ -24,3 +24,11 @@ Retain legacy eta_bps and ru_objective_bps (policy-generation threshold). New po
 
 ## Next gate
 Review candidate coverage, label availability, missingness and financial extraction across development only. Do not run paid worker collection until data and reference rubric validated. 30-ish unique development events sufficient for feasibility only, not reliable tail-risk estimates or causal claims. Separate worker reliability sample from market outcome sample. Future work: independent news and additional data channels, branching native worker experiments, strong non-RL and learned policy comparisons, model calibration and larger temporal held-out universe.
+
+### Oversized SEC submissions and retries
+
+The full SGML response remains capped at 25 MB. On that specific failure, fetch the filing's official document index and individual accession-local 8-K and EX-99.1 HTML/text documents, retaining per-document URLs and sequence IDs. No binary exhibits, raised size limit, truncation or future data. If any required indexed document is missing, ambiguous or oversized, fail explicitly. This is a fallback with different extraction provenance; record it and review the actual evidence.
+
+    tradingorchrl-dataset collect --plan results/earnings-plan/plan.json --retry-from results/earnings-candidates --output-dir results/earnings-candidates-retry
+
+The retry verifies prior manifest/plan and all retained event hashes, copies validated successful snapshots, attempts only failed candidates, and generates a new unreviewed eligibility queue. Original collection remains unchanged. Review every candidate against the actual frozen source before sealing; metadata alone cannot support literal fiscal-period excerpts. The full-event hash includes retrieval timestamps, so a fresh copy of a previously studied accession (e.g. E01 Apple) is not interchangeable with old experiment input hashes.

@@ -59,17 +59,38 @@ def plan(u,client):
     return dict(kind="earnings_candidate_plan_v1",universe=u,universe_sha256=fingerprint(u),
                 candidates=candidates,failures=failures)
 
-def collect(plan_obj,out,client):
+def collect(plan_obj,out,client,*,retry_from=None):
     u=validate_universe(plan_obj["universe"])
     if plan_obj["kind"]!="earnings_candidate_plan_v1" or plan_obj["failures"] or fingerprint(u)!=plan_obj["universe_sha256"]:
         raise ValueError("complete validated candidate plan required")
+    reused={}
+    previous_hash=None
+    if retry_from is not None:
+        old=Path(retry_from)
+        prior=read(old/"manifest.json")
+        if prior["kind"]!="earnings_candidate_collection_v1" or prior["plan_sha256"]!=fingerprint(plan_obj) or fingerprint(read(old/"plan.json"))!=fingerprint(plan_obj):
+            raise ValueError("retry requires identical frozen plan")
+        planned={c["event_id"] for c in plan_obj["candidates"]}
+        successful={e["event_id"]:e for e in prior["events"]}
+        failed={e["event_id"] for e in prior["failures"]}
+        if len(successful)!=len(prior["events"]) or len(failed)!=len(prior["failures"]) or set(successful)&failed or set(successful)|failed!=planned:
+            raise ValueError("retry manifest does not account for every candidate")
+        for eid,entry in successful.items():
+            reused[eid]=safe_event(old,entry)
+            if entry["split"]!=partition(reused[eid].as_of,u):
+                raise ValueError("retry split mismatch")
+        previous_hash=fingerprint(prior)
+        if Path(out).resolve()==old.resolve() or old.resolve() in Path(out).resolve().parents:
+            raise ValueError("retry must use a new directory outside original")
     root=prepare_output_dir(out)
     (root/"events").mkdir()
     atomic_json(root/"plan.json",plan_obj)
     entries=[];failures=[];queue=[]
     for c in plan_obj["candidates"]:
         try:
-            event=client.collect(c["ticker"],c["cik"],c["row"]).validate(True)
+            event=reused.get(c["event_id"])
+            if event is None:
+                event=client.collect(c["ticker"],c["cik"],c["row"]).validate(True)
             if event.event_id!=c["event_id"] or event.ticker!=c["ticker"] or event.cik!=c["cik"]:
                 raise ValueError("candidate identity mismatch")
             path="events/"+event.event_id+".json"
@@ -82,7 +103,8 @@ def collect(plan_obj,out,client):
             failures.append(dict(event_id=c["event_id"],error=str(exc)))
     atomic_json(root/"review_queue.json",queue)
     m=dict(kind="earnings_candidate_collection_v1",plan_sha256=fingerprint(plan_obj),
-           events=entries,failures=failures,note="Candidate filings only. Review every event before sealing.")
+           events=entries,failures=failures,reused_events=len(reused),retry_manifest_sha256=previous_hash,
+           note="Candidate filings only. Review every event before sealing.")
     atomic_json(root/"manifest.json",m)
     return m
 
@@ -152,7 +174,7 @@ def seal(collection,reviewed,out):
 def cli():
     p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest="cmd",required=True)
     a=s.add_parser("plan");a.add_argument("--universe",required=True);a.add_argument("--output-dir",required=True)
-    b=s.add_parser("collect");b.add_argument("--plan",required=True);b.add_argument("--output-dir",required=True)
+    b=s.add_parser("collect");b.add_argument("--plan",required=True);b.add_argument("--output-dir",required=True);b.add_argument("--retry-from",help="reuse verified snapshots from earlier incomplete collection")
     c=s.add_parser("seal");c.add_argument("--collection",required=True);c.add_argument("--reviewed",required=True);c.add_argument("--output-dir",required=True)
     x=p.parse_args()
     if x.cmd=="plan":
@@ -163,8 +185,8 @@ def cli():
         if result["failures"]:
             raise SystemExit("incomplete plan; preserve output and retry in new directory")
     elif x.cmd=="collect":
-        result=collect(read(x.plan),x.output_dir,Edgar(os.environ.get("SEC_USER_AGENT","")))
-        print(json.dumps(dict(collected=len(result["events"]),failures=result["failures"]),indent=2))
+        result=collect(read(x.plan),x.output_dir,Edgar(os.environ.get("SEC_USER_AGENT","")),retry_from=x.retry_from)
+        print(json.dumps(dict(collected=len(result["events"]),reused=result["reused_events"],failures=result["failures"]),indent=2))
         if result["failures"]:
             raise SystemExit("incomplete collection; preserve output")
     else:
