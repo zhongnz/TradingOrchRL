@@ -72,7 +72,7 @@ def prepare(run_dir,event_path,inventory_path,out,allow_assumed=False):
     atomic_json(root/"blinded_review_queue.json",sorted(blind,key=lambda r:r["review_id"]))
     atomic_json(root/"reference_inventory.json",inventory)
     atomic_json(root/"manifest.json",dict(protocol=VERSION,run_plan_sha256=fingerprint(plan),inventory_sha256=fingerprint(inventory),
-                event_sha256=fingerprint(event.to_dict()),review_queue_sha256=fingerprint(sorted(blind,key=lambda r:r["review_id"])),accounting_checks=checks,
+                event_sha256=fingerprint(event.to_dict()),review_key_sha256=fingerprint(key),review_queue_sha256=fingerprint(sorted(blind,key=lambda r:r["review_id"])),accounting_checks=checks,
                 note="No semantic accuracy inferred. Independent review required. Keep variant key private."))
     return summary
 
@@ -90,13 +90,23 @@ def score(prepared,reviewed,out):
     by_id={r["review_id"]:r for r in reviews}
     if len(by_id)!=len(reviews) or set(by_id)!=set(base):
         raise ValueError("complete unique review set required")
-    key={r["review_id"]:r for r in load(root/"review_key_PRIVATE.json")}
+    key_rows=load(root/"review_key_PRIVATE.json")
+    if fingerprint(key_rows)!=manifest["review_key_sha256"]:
+        raise ValueError("review key changed")
+    key={r["review_id"]:r for r in key_rows}
+    if set(key)!=set(base) or len(key)!=len(key_rows):
+        raise ValueError("review key mismatch")
     facts={f["id"]:f for f in inventory["facts"]}
     result=[]
     for rid,r in by_id.items():
         if r["report"]!=base[rid]["report"] or r.get("served_source_ids")!=base[rid]["served_source_ids"] or r.get("recovered_claims")!=base[rid]["recovered_claims"]:
             raise ValueError("review modified original evidence")
         metrics=review_scores(inventory["facts"],r["facts"])
+        for row in r["facts"]:
+            if row["status"] in ("correct","incorrect"):
+                excerpt=row.get("report_excerpt")
+                if not isinstance(excerpt,str) or not excerpt.strip() or excerpt not in r["report"]:
+                    raise ValueError("correct/incorrect review requires a literal report excerpt")
         numerical=[]
         for row in r["facts"]:
             if row.get("observation") is not None:
