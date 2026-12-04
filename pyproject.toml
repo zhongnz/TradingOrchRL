@@ -25,6 +25,8 @@ tradingorchrl-channels = "tradingorchrl.channels:cli"
 tradingorchrl-replay = "tradingorchrl.replay:cli"
 tradingorchrl-voi = "tradingorchrl.voi:cli"
 tradingorchrl-condition = "tradingorchrl.condition:cli"
+tradingorchrl-dataset = "tradingorchrl.dataset:cli"
+tradingorchrl-market-labels = "tradingorchrl.market_outcomes:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
