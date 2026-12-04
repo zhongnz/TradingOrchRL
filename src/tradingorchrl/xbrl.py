@@ -30,8 +30,8 @@ CONCEPTS={
     "equity":("StockholdersEquity",),
     "current_liabilities":("LiabilitiesCurrent",),
     "noncurrent_liabilities":("LiabilitiesNoncurrent",),
-    "current_marketable_securities":("ShortTermInvestments",),
-    "noncurrent_marketable_securities":("LongTermInvestments",),
+    "current_marketable_securities":("MarketableSecuritiesCurrent",),
+    "noncurrent_marketable_securities":("MarketableSecuritiesNoncurrent",),
 }
 
 def requests_from_inventory(inventory,quarter_starts):

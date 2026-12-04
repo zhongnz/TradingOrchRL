@@ -22,6 +22,7 @@ tradingorchrl-calibrate = "tradingorchrl.calibration:cli"
 tradingorchrl-governance = "tradingorchrl.controlled_experiment:cli"
 tradingorchrl-evaluate = "tradingorchrl.evaluate_reports:cli"
 tradingorchrl-channels = "tradingorchrl.channels:cli"
+tradingorchrl-replay = "tradingorchrl.replay:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

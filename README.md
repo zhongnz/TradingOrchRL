@@ -109,3 +109,20 @@ Keep review_key_PRIVATE.json separate from reviewers. Copy blinded_review_queue.
     tradingorchrl-evaluate score --prepared results/apple-evaluation --reviewed results/apple-reviewed.json --output-dir results/apple-scored
 
 See docs/08_financial_evaluation.md. This initial evaluator handles one event per run, not a general financial NLP judge. XBRL and multi-event source collection are future work.
+
+
+## Phase 2E: complementary channels and hypothetical economic replay
+
+Preserve E01. SEC Company Facts covers standard entity-wide tags, not all product/geographic facts. The collector uses exact start/end/unit, accession and acceptance+24h assumed availability. No later restatement, YTD substitution or guessing missing dimensions. The Apple mapping covers 36 of 56 reference facts in principle, not guaranteed availability. Check reconciliation_PRIVATE.json; raw aggregates and reference comparisons are evaluator-only.
+
+    tradingorchrl-channels xbrl --event results/sec-pilot/AAPL.json --inventory benchmarks/corporate_earnings/apple_2025q1_inventory.json --quarter-starts benchmarks/corporate_earnings/apple_2025q1_quarter_starts.json --output-dir results/apple-xbrl --allow-assumed-availability
+
+Requires SEC_USER_AGENT as before, no OpenAI key. Market import requires a licensed/local archive CSV with exact header ticker,session,close_at,available_at,close,volume. Use unadjusted prices and timezone-aware timestamps; the importer does not verify corporate actions or exchange calendars. Do not fabricate rows. No provider subscription is bundled.
+
+    tradingorchrl-channels market --event results/sec-pilot/AAPL.json --csv /path/to/market.csv --provider YOUR_PROVIDER --archive-id YOUR_ARCHIVE_ID --output-dir results/apple-market --allow-assumed-availability
+
+Run a no-API diagnostic (optional --xbrl results/apple-xbrl/xbrl_snapshot.json and --market results/apple-market/market_snapshot.json):
+
+    tradingorchrl-replay --event results/sec-pilot/AAPL.json --terms benchmarks/corporate_earnings/replay_terms_example.json --outcomes benchmarks/corporate_earnings/replay_outcomes_example_PRIVATE.json --output-dir results/apple-replay --allow-assumed-availability
+
+Scenario probabilities, hedge fees, delay, exposure and acquisition costs are hypothetical. The replay is NOT a historical backtest or empirically calibrated RL environment. The policy sees only acquired channels; the outcome distribution is evaluated after terminal hold/hedge. Immediate hold, immediate hedge, a fixed market rule and acquire-all-then-same-rule are diagnostic controls, not validated strategies. No model calls or real trades. See docs/09_complementary_channels.md.

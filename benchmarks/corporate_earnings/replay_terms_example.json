@@ -1,0 +1,31 @@
+{
+  "kind": "hypothetical_scenario_terms",
+  "horizon_steps": 6,
+  "budget_bps": 0.1,
+  "hedge_fraction": 0.5,
+  "hedge_cost_bps_of_position": 12,
+  "delay_half_life_steps": 4,
+  "stress_returns": [
+    -0.2,
+    -0.1,
+    0.1
+  ],
+  "channel_terms": {
+    "primary": {
+      "duration": 1,
+      "cost_bps": 0.002
+    },
+    "xbrl": {
+      "duration": 1,
+      "cost_bps": 0.004
+    },
+    "market": {
+      "duration": 1,
+      "cost_bps": 0.004
+    },
+    "stress": {
+      "duration": 1,
+      "cost_bps": 0.01
+    }
+  }
+}
