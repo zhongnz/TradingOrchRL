@@ -72,7 +72,7 @@ def test_oversize_submission_uses_only_indexed_documents():
             raise ResponseTooLarge("SEC response exceeds size limit")
         if url.endswith("-index.htm"):
             return b"""<table summary="Document Format Files"><tr><th>Seq</th></tr>
-              <tr><td>1</td><td>8-K</td><td><a href="/ix?doc=foo">a.htm</a></td><td>8-K</td><td>100</td></tr>
+              <tr><td>1</td><td>8-K</td><td><a href="/ix?doc=foo">a.htm</a>&nbsp;&nbsp;<span>iXBRL</span></td><td>8-K</td><td>100</td></tr>
               <tr><td>2</td><td>Press release</td><td><a href="release.htm">release.htm</a></td><td>EX-99.1</td><td>200</td></tr>
               <tr><td>3</td><td>Image</td><td>graphic.jpg</td><td>GRAPHIC</td><td>300</td></tr></table>"""
         if url.endswith("/a.htm"):

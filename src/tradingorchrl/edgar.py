@@ -152,7 +152,7 @@ class Edgar:
         for cells in parser.rows:
             if len(cells)<4 or cells[3].upper() not in ("8-K","EX-99.1"):
                 continue
-            seq,name,typ=cells[0],cells[2],cells[3].upper()
+            seq,name,typ=cells[0],cells[2].removesuffix(" iXBRL"),cells[3].upper()
             if not re.fullmatch(r"\d+",seq) or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:htm|html|txt)",name,re.I) or ".." in name:
                 raise ValueError("unsupported indexed document")
             docs.append((int(seq),name,typ))
