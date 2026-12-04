@@ -144,6 +144,8 @@ class NativeAnalyst:
             raise RuntimeError("native analyst did not produce a text report")
         if node is None:
             termination="no_eligible_tools"
+        if variant=="D" and termination=="no_eligible_tools":
+            gate_events.append(dict(turn=None,missing=required,action="terminate_incomplete"))
         raw=parse_claim_block(report)
         served=[s for s in event.sources if s.source_id in tools.served]
         # Earlier reports alone do not establish an independently accessible citation.

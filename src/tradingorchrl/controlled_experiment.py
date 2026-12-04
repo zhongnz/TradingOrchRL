@@ -42,6 +42,9 @@ def summarize(records):
             mean_matched_claims=mean([r["metrics"]["matched_claims"] for r in rows]),
             mean_latency_seconds=mean([r.get("latency_seconds") for r in rows]),
             mean_model_turns=mean([len(r.get("usage",[])) for r in rows]),
+            mean_attempted_model_turns=mean([r.get("attempted_model_turns") for r in rows]),
+            mean_blocked_calls=mean([r["metrics"]["blocked_calls"] for r in rows]),
+            gate_acceptance_rate=mean([float(r["governance"]["accepted_by_gate"]) for r in rows]) if variant=="D" and all("governance" in r for r in rows) else None,
             mean_accounted_usd=mean([float(r["accounted_usd"]) if r.get("accounted_usd") is not None else None for r in rows]),
             independently_verified_accuracy=None))
     return result
