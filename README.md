@@ -79,3 +79,13 @@ After independent review, fill a copy of label_queue.json with adjudication (sup
     tradingorchrl-calibrate summarize --runs results/native-pilot --labels results/reviewed-labels.json --inventory results/inventory.json --output results/calibration-summary.json
 
 The summary reports descriptive discovery and marginal coverage, unsupported/contradicted rates, latency and token counts when available. It rejects missing or unresolved labels and unparsed reports; no inferential results or confusion matrix are asserted.
+
+### Paid pilot safeguards (v2)
+
+The paid run command above now requires explicit budget parameters. First collect the five-event dataset, then select one event and one branch for a provider smoke test. Set MODEL_ID, INPUT_CEILING (full model context/billed input upper bound), INPUT_RATE and OUTPUT_RATE (conservative USD per million token rates for that exact model) and PILOT_BUDGET locally; do not guess prices. Example shell command:
+
+    tradingorchrl-calibrate run --events results/sec-pilot --output-dir results/native-smoke --event AAPL --branch news --model "$MODEL_ID" --input-token-ceiling "$INPUT_CEILING" --input-usd-per-million "$INPUT_RATE" --output-usd-per-million "$OUTPUT_RATE" --output-token-cap 2500 --max-calls 3 --budget-usd "$PILOT_BUDGET" --allow-assumed-availability --dry-run
+
+Replace --dry-run with --execute-paid only after reviewing the plan. A full run uses a fresh directory, omits --event/--branch, and sets an appropriate call cap and budget. Resume with exactly the same scientific settings and --resume; explicit call/dollar limits may be increased, but token/rate terms may not change. The ledger reserves the stated full-context cost before each native model turn, reconciles reported tokens, and conservatively retains reservations for unknown outcomes. It is an estimated spend gate conditional on correct ceilings/rates, not a guaranteed invoice cap. Provider-side billing controls remain necessary; no automatic retries. If a process crashes with .run.lock present, verify no process is active before manually removing that lock; unresolved reservations are retained. Completed worker checkpoints are validated and reused; interrupted individual workers may need rerunning. Store reviewed labels outside label_queue.json.
+
+Evidence logs now distinguish eligible and actually served source IDs/families, hash exact tool responses and inherited reports. The SEC-only pilot remains a shared-source reasoning experiment; genuinely independent archived news/market sources must be added and validated before studying source complementarity.

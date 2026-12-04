@@ -9,7 +9,7 @@ from importlib import import_module, metadata
 import json
 import re
 import time
-from .evidence import validate_claims
+from .evidence import validate_claims, digest
 
 UPSTREAM_COMMIT="c4544913a14ed3df5f1ed7b9e8483270ce20682a"
 UPSTREAM_VERSION="0.7.1"
@@ -35,11 +35,14 @@ class SnapshotTools:
         # than expanding scope. The response explicitly states its fixed scope.
         sources=[s for s in self.event.sources if name in s.tools] if name in allowed else []
         self.served.update(s.source_id for s in sources)
-        self.calls.append(dict(tool=name,args=args,source_ids=[s.source_id for s in sources],
-                               status="available" if sources else "unavailable"))
-        return json.dumps(dict(as_of=self.event.as_of,ticker=self.event.ticker,
+        response=json.dumps(dict(as_of=self.event.as_of,ticker=self.event.ticker,
             note="Frozen event snapshot only; requested ranges are not independently serviced. Missing sources mean unavailable, not negative findings.",
-            sources=[dict(source_id=s.source_id,text=s.text,sha256=s.sha256) for s in sources]),ensure_ascii=False)
+            sources=[dict(source_id=s.source_id,family=s.family,text=s.text,sha256=s.sha256) for s in sources]),ensure_ascii=False)
+        self.calls.append(dict(tool=name,args=args,source_ids=[s.source_id for s in sources],
+                               source_families=sorted({s.family for s in sources}),
+                               response_sha256=digest(response),response_chars=len(response),
+                               status="available" if sources else "unavailable"))
+        return response
 
 def parse_claim_block(report):
     # Native analyst also writes prose/table; request an auditable final block.
@@ -54,11 +57,13 @@ def parse_claim_block(report):
         return None
 
 class NativeAnalyst:
-    def __init__(self,llm,model_id,*,max_rounds=2,max_snapshot_chars=160_000,allow_assumed=False):
+    def __init__(self,llm,model_id,*,max_rounds=2,max_snapshot_chars=160_000,allow_assumed=False,budget=None):
         check_pin()
         if not 1<=max_rounds<=5:
             raise ValueError("max_rounds must be between 1 and 5")
         self.llm,self.model_id=llm,model_id
+        self.budget=budget
+        self.run_key=None
         self.max_rounds,self.max_snapshot_chars,self.allow_assumed=max_rounds,max_snapshot_chars,allow_assumed
     def run(self,role,event,prior_reports=()):
         from langchain_core.messages import HumanMessage,ToolMessage
@@ -88,9 +93,13 @@ class NativeAnalyst:
         for turn in range(self.max_rounds+1):
             if turn==self.max_rounds:
                 messages.append(HumanMessage(content=WRAP_UP))
+            ticket=self.budget.reserve(dict(run=self.run_key,event_id=event.event_id,role=role,turn=turn)) if self.budget is not None else None
             result=node({**state,"messages":messages})
             reply=result["messages"][-1]
-            usage.append(getattr(reply,"usage_metadata",None))
+            reported=getattr(reply,"usage_metadata",None)
+            usage.append(reported)
+            if ticket is not None:
+                self.budget.finish(ticket,reported)
             calls=getattr(reply,"tool_calls",[]) or []
             if not calls:
                 report=result.get(report_key,"")
@@ -115,4 +124,8 @@ class NativeAnalyst:
             claims,status=[],"parse_failed"
         return dict(role=role,backend="native_tradingagents_frozen_tools",upstream_commit=UPSTREAM_COMMIT,
                     model=self.model_id,report=report,claims=claims,claim_parse_status=status,
-                    calls=tools.calls,usage=usage,latency_seconds=time.perf_counter()-began)
+                    calls=tools.calls,usage=usage,latency_seconds=time.perf_counter()-began,
+                    evidence=dict(eligible_source_ids=sorted(s.source_id for s in event.sources if allowed.intersection(s.tools)),
+                                  served_source_ids=sorted(tools.served),
+                                  served_families=sorted({s.family for s in served}),
+                                  inherited_report_sha256=[digest(p["report"]) for p in prior_reports]))
