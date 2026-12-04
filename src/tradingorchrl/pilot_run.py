@@ -41,6 +41,6 @@ def read_record(path,identity):
     return record
 
 def write_record(path,identity,record):
-    # Separate sidecar retains backward-compatible record JSON for summarisation.
+    # Checkpoint is authoritative; report JSON is regenerated from it on resume.
     envelope=dict(identity=identity,record=record,record_sha256=fingerprint(record))
     atomic_json(path,envelope)

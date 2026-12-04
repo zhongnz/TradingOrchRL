@@ -89,3 +89,10 @@ def test_source_family_and_response_hash():
     text=t.dispatch("get_news",{},{"get_news"})
     assert t.calls[0]["response_sha256"]==digest(text)
     assert t.calls[0]["source_families"]==["sec:one"]
+
+
+def test_resume_requires_original_ledger(tmp_path):
+    with pytest.raises(ValueError,match="existing budget ledger"):
+        Budget(tmp_path/"missing.json",max_calls=2,limit_usd=".012",input_cap=1000,
+               output_cap=1000,input_rate=2,output_rate=4,require_existing=True)
+    assert not (tmp_path/"missing.json").exists()

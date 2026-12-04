@@ -180,7 +180,7 @@ def cli():
         with locked_run(a.output_dir,a.resume,plan) as root:
             budget=Budget(root/"budget.json",max_calls=a.max_calls,limit_usd=limit,
                           input_cap=a.input_token_ceiling,output_cap=a.output_token_cap,
-                          input_rate=input_rate,output_rate=output_rate)
+                          input_rate=input_rate,output_rate=output_rate,require_existing=a.resume)
             worker=NativeAnalyst(llm,a.model,max_rounds=a.max_rounds,
                                  allow_assumed=a.allow_assumed_availability,budget=budget)
             run_branches(events,worker,root,branches=branches,managed=True,budget=budget)

@@ -34,7 +34,7 @@ class Budget:
     Unknown outcomes retain the full reservation. Actual invoice may differ.
     The caller must hold the run-directory lock for the entire lifetime.
     """
-    def __init__(self,path,*,max_calls,limit_usd,input_cap,output_cap,input_rate,output_rate):
+    def __init__(self,path,*,max_calls,limit_usd,input_cap,output_cap,input_rate,output_rate,require_existing=False):
         self.path=Path(path)
         self.max_calls=max_calls
         self.limit=money(limit_usd)
@@ -50,6 +50,8 @@ class Budget:
             if self.data["terms"]!=self.terms:
                 raise ValueError("budget pricing/token terms changed; use a new output directory")
         else:
+            if require_existing:
+                raise ValueError("resume requires existing budget ledger; refusing to reset spending history")
             self.data=dict(version=1,terms=self.terms,attempts=[])
         self.data["limits"]=dict(max_calls=max_calls,limit_usd=str(self.limit))
         self.save()
