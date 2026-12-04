@@ -73,3 +73,9 @@ Set SEC_USER_AGENT to your real name/organisation and contact email, and OPENAI_
     tradingorchrl-calibrate run --events results/sec-pilot --output-dir results/native-pilot --model YOUR_MODEL_ID --allow-assumed-availability --execute-paid
 
 Second command can incur API charges (30 native worker invocations, up to 3 model turns each at default max-rounds). It does not enforce a hard dollar budget. Use a provider-side spending cap; select a compatible model and record its version. Native integration needs local dependency/provider validation. Output directories must be empty. Manual claim labels are queued, not generated as truth. No live trading.
+
+After independent review, fill a copy of label_queue.json with adjudication (supported/unsupported/contradicted/indeterminate), canonical_claim_id and adjudicator. Create inventory.json mapping each event_id to independently identified canonical claim IDs. Then run:
+
+    tradingorchrl-calibrate summarize --runs results/native-pilot --labels results/reviewed-labels.json --inventory results/inventory.json --output results/calibration-summary.json
+
+The summary reports descriptive discovery and marginal coverage, unsupported/contradicted rates, latency and token counts when available. It rejects missing or unresolved labels and unparsed reports; no inferential results or confusion matrix are asserted.

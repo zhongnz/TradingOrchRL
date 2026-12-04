@@ -67,7 +67,7 @@ class Edgar:
             keys=("accessionNumber","filingDate","acceptanceDateTime","form","items","primaryDocument")
             for vals in zip(*(table[k] for k in keys)):
                 r=dict(zip(keys,vals))
-                if start<=r["filingDate"]<=end and r["form"]=="8-K" and "2.02" in r["items"].split(","):
+                if start<=r["filingDate"]<=end and r["form"]=="8-K" and "2.02" in {v.strip() for v in r["items"].split(",")}:
                     found[r["accessionNumber"]]=r
         return sorted(found.values(),key=lambda r:(r["acceptanceDateTime"],r["accessionNumber"]))
     def collect(self,ticker,cik,row,exposure_bps=500):

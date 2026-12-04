@@ -92,12 +92,33 @@ def cli():
     r.add_argument("--allow-assumed-availability",action="store_true")
     r.add_argument("--execute-paid",action="store_true")
     r.add_argument("--max-rounds",type=int,default=2)
+    s=sub.add_parser("summarize")
+    s.add_argument("--runs",required=True)
+    s.add_argument("--labels",required=True)
+    s.add_argument("--inventory",required=True)
+    s.add_argument("--output",required=True)
     a=parser.parse_args()
     if a.cmd=="collect":
         from datetime import date
         if date.fromisoformat(a.start)>date.fromisoformat(a.end):
             parser.error("invalid date window")
         collect(a.output_dir,a.start,a.end,os.environ.get("SEC_USER_AGENT",""))
+    elif a.cmd=="summarize":
+        from .worker_statistics import summarize
+        root=Path(a.runs)
+        manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8"))
+        runs={}
+        for name in manifest["runs"]:
+            if Path(name).name!=name:
+                raise ValueError("invalid run filename")
+            runs[name]=json.loads((root/name).read_text(encoding="utf-8"))
+        labels=json.loads(Path(a.labels).read_text(encoding="utf-8"))
+        inventory=json.loads(Path(a.inventory).read_text(encoding="utf-8"))
+        output=Path(a.output)
+        if output.exists():
+            parser.error("choose a new summary filename")
+        output.parent.mkdir(parents=True,exist_ok=True)
+        write(output,summarize(runs,labels,inventory))
     else:
         if not a.execute_paid:
             parser.error("explicit --execute-paid required (up to 30 worker runs)")
