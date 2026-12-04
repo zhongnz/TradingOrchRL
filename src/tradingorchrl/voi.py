@@ -36,7 +36,8 @@ def main(argv=None):
         results=rows,note="Model-known in-distribution oracle comparison only; no fitted probabilities or real return evidence."))
     keys=("model","lambda_value","alpha","policy","root_action","mean_cost_bps","mean_regret_bps",
           "mean_pnl_bps","mean_net_pnl_bps","mean_elapsed","expected_acquisitions","hedge_rate","var_bps",
-          "es_bps","objective_bps","eta_bps","ru_objective_bps")
+          "es_bps","objective_bps","eta_bps","ru_objective_bps","policy_eta_bps","evaluation_eta_bps",
+          "ru_objective_at_policy_eta_bps","ru_objective_at_evaluation_eta_bps")
     write_csv(out/"summary.csv",[{k:r[k] for k in keys} for r in rows])
     print(json.dumps([{k:r[k] for k in ("model","lambda_value","policy","root_action","objective_bps","expected_acquisitions")} for r in rows],indent=2))
     return rows

@@ -116,12 +116,22 @@ class Planner:
         self.mode=mode
         self.stop=lru_cache(None)(self._stop)
         self.value=lru_cache(None)(self._value)
+        self.fixed_value=lru_cache(None)(self._fixed_value)
     def terminal_cost(self,s,d):
         return math.fsum(p*(t["regret"]+self.lam/(1-self.alpha)*max(0.,t["downside"]-self.eta))
             for r,p in self.model.distribution(s) for t in (self.model.terminal(s,d,r),))
     def _stop(self,s):
         # Explicit tie-break: hold before hedge; stop before acquisition.
         return min((self.terminal_cost(s,d),i,d) for i,d in enumerate(TERMINAL))[::2]
+    def _fixed_value(self,s):
+        a=next((c for c in self.model.actions(s) if c not in TERMINAL),None)
+        if a is None:
+            return self.stop(s)
+        cost=self.model.terms.channel_terms[a]['cost_bps']+math.fsum(p*self.fixed_value(n)[0] for p,n in self.model.outcomes(s,a))
+        return cost,a
+    @property
+    def action_value_kind(self):
+        return {'exact':'optimal_continuation','myopic':'one_step_then_stop','fixed':'forced_order_continuation','stop':'terminal_only'}[self.mode]
     def action_values(self,s):
         values={d:self.terminal_cost(s,d) for d in TERMINAL}
         if self.mode=="stop":
@@ -129,7 +139,7 @@ class Planner:
         for c in self.model.actions(s):
             if c in TERMINAL:
                 continue
-            after=self.value if self.mode=="exact" else self.stop
+            after=self.value if self.mode=="exact" else self.fixed_value if self.mode=="fixed" else self.stop
             values[c]=self.model.terms.channel_terms[c]["cost_bps"]+math.fsum(
                 p*after(n)[0] for p,n in self.model.outcomes(s,c))
         return values
@@ -169,13 +179,17 @@ def evaluate(model,policy,alpha=.95,lam=.5,eta=0.):
     mean=lambda k:math.fsum(r[k]*r["weight"] for r in rows)
     ru=lam*eta+math.fsum(r["weight"]*(r["regret"]+r["cost"]+
         lam/(1-alpha)*max(0.,r["downside"]-eta)) for r in rows)
+    evaluation_ru=lam*var+math.fsum(r["weight"]*(r["regret"]+r["cost"]+
+        lam/(1-alpha)*max(0.,r["downside"]-var)) for r in rows)
     return dict(mean_cost_bps=mean("cost"),mean_regret_bps=mean("regret"),mean_pnl_bps=mean("pnl"),
                 mean_net_pnl_bps=mean("pnl")-mean("cost"),mean_elapsed=mean("elapsed"),
                 mean_downside_bps=mean("downside"),hedge_rate=counts["hedge"],
                 expected_acquisitions=math.fsum(counts[c] for c in CHANNELS),
                 expected_actions=dict(sorted(counts.items())),var_bps=var,es_bps=es,
                 objective_bps=mean("cost")+mean("regret")+lam*es,ru_objective_bps=ru,
-                eta_bps=eta,root_action=cache[State()],
+                eta_bps=eta,policy_eta_bps=eta,evaluation_eta_bps=var,
+                ru_objective_at_policy_eta_bps=ru,ru_objective_at_evaluation_eta_bps=evaluation_ru,
+                root_action=cache[State()],
                 loss_distribution=[dict(loss_bps=k,probability=v) for k,v in sorted(atoms.items())])
 
 def fit_planner(model,alpha=.95,lam=.5,mode="exact"):
@@ -213,5 +227,5 @@ def compare(model,alpha=.95,lam=.5):
         rows.append(dict(policy="immediate_"+d,**m))
     for mode in ("stop","fixed","myopic","exact"):
         p,m=fit_planner(model,alpha,lam,mode)
-        rows.append(dict(policy=mode,**m,root_action_values=p.action_values(State())))
+        rows.append(dict(policy=mode,**m,root_action_values=p.action_values(State()),action_value_kind=p.action_value_kind))
     return rows

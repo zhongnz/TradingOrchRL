@@ -139,3 +139,27 @@ Then replay the actual Apple frozen primary and XBRL evidence with hypothetical 
     tradingorchrl-condition --event results/sec-pilot/AAPL.json --xbrl results/apple-xbrl/xbrl_snapshot.json --terms benchmarks/corporate_earnings/replay_terms_example.json --model benchmarks/corporate_earnings/condition_model_example.json --rules benchmarks/corporate_earnings/condition_rules_example.json --mode fixed --lambda 0.5 --output-dir results/apple-conditioned-fixed --allow-assumed-availability
 
 Repeat with --mode exact and a fresh output directory results/apple-conditioned-exact. Neither command needs an API key. The real bridge encodes only acquired observations; Apple-specific extraction is deliberately narrow. It does not read the evaluation inventory or private reconciliation file. Out-of-support evidence results in abstention. Missing market data is marginalised before planning. Actual market data and outcome labels are still needed; hypothetical posterior probabilities are NOT empirical estimates. See docs/10_evidence_conditioned_decisions.md.
+
+
+## Phase 3A: empirical dataset construction
+
+The fixed purposive ten-issuer universe is in benchmarks/empirical_earnings/universe.json (2025-01-01 through 2026-03-31; roughly 50 quarterly earnings candidates, not guaranteed). E01 is development. No paid LLM calls.
+
+    tradingorchrl-dataset plan --universe benchmarks/empirical_earnings/universe.json --output-dir results/earnings-plan
+    tradingorchrl-dataset collect --plan results/earnings-plan/plan.json --output-dir results/earnings-candidates
+
+Set SEC_USER_AGENT as in earlier collection. Review every candidate against its frozen filing: include boolean, reviewer, reason, and for included rows fiscal_period_end and literal supporting source_excerpt. Save reviewed copy outside original directory; no automatic approval. Exclude non-quarterly earnings and duplicate issuer fiscal periods. Then:
+
+    tradingorchrl-dataset seal --collection results/earnings-candidates --reviewed results/earnings-reviewed.json --output-dir results/earnings-sealed
+
+Separate development (before 2025-10-01), validation (2025-Q4) and test (2026-Q1, by event cutoff). Collection staging contains all splits; keep test materials with an independent evaluator. No test outcomes for tuning.
+
+Market archive schema and calendar contract: docs/11_empirical_dataset.md. Import one split at a time, keeping private output separate:
+
+    tradingorchrl-market-labels --split results/earnings-sealed/development --calendar /path/to/calendar.csv --bars /path/to/bars.csv --provider PROVIDER --archive-id ARCHIVE --calendar-id CALENDAR --public-dir results/dev-market --private-dir results/dev-outcomes-private --allow-assumed-availability
+
+Reviewed financial row mappings require literal source anchors and periods; see benchmarks/empirical_earnings/financial_mapping_example.json (replace placeholders; one mapping per sealed event, no automatic review). Use empty metrics for unsupported layouts, not invented data.
+
+    tradingorchrl-financial-features --split results/earnings-sealed/development --mappings /path/to/reviewed-mappings.json --output-dir results/dev-financial --collect-xbrl --allow-assumed-availability
+
+No market provider is bundled. The pipeline does not yet fit outcome/observation laws or run branching LLM trajectories. Price labels are gross open-to-close returns with conservative corporate-action and split-boundary exclusions. Daily data cannot identify minute-scale latency effects; no live execution guarantees.

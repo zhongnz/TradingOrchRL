@@ -36,7 +36,7 @@ def run(event,terms,spec,rules,*,xbrl=None,market=None,allow_assumed=False,alpha
         if action not in env.actions():
             raise ArithmeticError("planner and independent action mask disagree")
         row=dict(action=action,elapsed=env.elapsed,conditional_scenario_distribution=distribution,
-                 conditional_action_values=planner.action_values(state))
+                 conditional_action_values=planner.action_values(state),action_value_kind=planner.action_value_kind)
         if action in TERMINAL:
             env.step(action)
             trace.append(row)
@@ -56,7 +56,8 @@ def run(event,terms,spec,rules,*,xbrl=None,market=None,allow_assumed=False,alpha
     return dict(status=status,reason=reason,decision=env.decision,trace=trace,
                 acquired_channels=sorted(env.observations),cost_bps=env.cost,elapsed=env.elapsed,
                 crosschecks=crosscheck(env.observe()) if {"primary","xbrl"}<=set(env.observations) else [],
-                enabled_channels=list(model.channels),eta_bps=planner.eta,prior_model_metrics=prior_metrics,
+                enabled_channels=list(model.channels),eta_bps=planner.eta,policy_eta_bps=planner.eta,
+                evaluation_eta_bps=prior_metrics["evaluation_eta_bps"],prior_model_metrics=prior_metrics,
                 note="Actual frozen observations; conditional probabilities and economics are hypothetical, not calibrated. No realised financial outcome evaluated.")
 
 def cli():
