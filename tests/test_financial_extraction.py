@@ -43,3 +43,15 @@ def test_xbrl_requests_independent_of_extraction_success():
     assert rows[0]["status"]=="unavailable"
     assert len(requests_from_mapping(m))==2
     assert reconcile_rows(rows,[dict(fact_id="revenue_current",status="available",selected={"value":"100"})])[0]["status"]=="primary_unavailable"
+
+
+def test_explicit_prior_year_column_and_corrupt_numbers():
+    e,entry,m=fixture("Income Statement In millions Q1 2025 Q1 2024 Revenue 100 80 90 Costs")
+    m["metrics"][0]["value_columns"]=[0,2]
+    row=extract(e,entry,m)[0]
+    assert row["current"]=="100" and row["prior"]=="90"
+    e,entry,m=fixture("Income Statement In millions Q1 2025 Q1 2024 Revenue 22,520 22,,XXX 21,395 Costs")
+    assert extract(e,entry,m)[0]["status"]=="unavailable"
+    m["metrics"][0]["value_columns"]=[0,0]
+    with pytest.raises(ValueError,match="column indices"):
+        extract(e,entry,m)

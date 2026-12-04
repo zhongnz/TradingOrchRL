@@ -21,7 +21,7 @@ from .pilot_run import fingerprint
 from .sweep import prepare_output_dir
 from .xbrl import filing_metadata,select_fact
 
-NUM=r"(?:\(\d[\d,]*(?:\.\d+)?\)|-?\d[\d,]*(?:\.\d+)?)"
+NUM=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\)|-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
 UNITS={"USD":Decimal(1),"USD_thousand":Decimal(1000),"USD_million":Decimal(1000000),"USD_per_share":Decimal(1)}
 
 def parse_number(v):
@@ -43,6 +43,9 @@ def extract(event,entry,mapping):
             raise ValueError("unsupported units or accounting scope")
         if spec["column_order"] not in ("current_prior","prior_current"):
             raise ValueError("explicit column order required")
+        columns=spec.get("value_columns",[0,1])
+        if not isinstance(columns,list) or len(columns)!=2 or any(type(i) is not int or not 0<=i<=5 for i in columns) or columns[0]>=columns[1]:
+            raise ValueError("two increasing zero-based numeric column indices required")
         periods=spec["periods"]
         if set(periods)!={"current","prior"}:
             raise ValueError("explicit current/prior periods required")
@@ -75,11 +78,12 @@ def extract(event,entry,mapping):
         if body.count(header)!=1:
             results.append(dict(metric_id=key,status="unavailable",reason="missing_period_unit_header"));continue
         body=body.split(header,1)[1]
-        matches=list(re.finditer(r"(?<![\w])"+re.escape(label)+r"\s+\$?\s*("+NUM+r")\s+\$?\s*("+NUM+r")(?![\d,.])",body))
+        pattern=r"(?<![\w])"+re.escape(label)+(r"\s+\$?\s*("+NUM+r")(?![\d,.])")*(columns[-1]+1)
+        matches=list(re.finditer(pattern,body))
         if len(matches)!=1:
             results.append(dict(metric_id=key,status="unavailable",reason="missing_or_ambiguous_row"));continue
         m=matches[0]
-        v=[parse_number(m[1]),parse_number(m[2])]
+        v=[parse_number(m[i+1]) for i in columns]
         if spec["column_order"]=="prior_current":
             v.reverse()
         current,prior=v
