@@ -97,3 +97,15 @@ Preserve the original Apple smoke report as an exploratory observation. Run a fr
     tradingorchrl-governance --events results/sec-pilot --event AAPL --repetitions 5 --model gpt-4.1-mini-2025-04-14 --input-token-ceiling 1047576 --input-usd-per-million 0.40 --output-usd-per-million 1.60 --output-token-cap 2500 --max-calls 60 --budget-usd 5 --allow-assumed-availability --output-dir results/apple-governance --dry-run
 
 Switch to --execute-paid only when ready. Reports include summary CSV/JSON, full prose and claim review queues, trial/checkpoint JSON and ledger. Model access and current pricing must be confirmed. The dollar gate may stop before all trials; resume with unchanged scientific settings and increased explicit limits as needed. Do not confuse primary retrieval, citation matching or valid JSON with semantic completeness or accuracy.
+
+## Phase 2D: offline financial evaluation
+
+Preserve E01 original run directory. No API key or paid calls required. The evaluator checks original trial checkpoints and snapshot hashes, recovers only unambiguous JSON citation formats, retains original strict metrics, and creates a variant-blinded review queue. The Apple reference is a selected 56-fact inventory (28 metrics with comparators) transcribed independently from the original SEC earnings exhibit, not from agent reports; second-review approval required before research use. Ten accounting reconciliation checks run before export. No economic materiality assigned.
+
+    tradingorchrl-evaluate prepare --runs results/apple-governance --event results/sec-pilot/AAPL.json --inventory benchmarks/corporate_earnings/apple_2025q1_inventory.json --output-dir results/apple-evaluation --allow-assumed-availability
+
+Keep review_key_PRIVATE.json separate from reviewers. Copy blinded_review_queue.json to a new file, label every fact correct/incorrect/omitted/indeterminate with reviewer and report excerpt; optionally add observation {value,unit,period,scope,rounding_increment} for deterministic numerical checks. Review full prose for unsupported assertions separately; these notes are not automatically scored. Then:
+
+    tradingorchrl-evaluate score --prepared results/apple-evaluation --reviewed results/apple-reviewed.json --output-dir results/apple-scored
+
+See docs/08_financial_evaluation.md. This initial evaluator handles one event per run, not a general financial NLP judge. XBRL and multi-event source collection are future work.

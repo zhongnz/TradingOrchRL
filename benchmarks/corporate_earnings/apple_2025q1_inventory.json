@@ -1,0 +1,704 @@
+{
+  "version": 1,
+  "event_id": "AAPL-0000320193-25-000007",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+  "source_date": "2025-01-30",
+  "status": "development_reference_transcribed_from_issuer_exhibit_requires_second_review",
+  "scope_note": "Selected numeric facts; prior comparators explicitly distinguished. Not exhaustive; no assigned economic weights. Repurchases expressed as positive outflow magnitude.",
+  "facts": [
+    {
+      "id": "revenue",
+      "value": "124300",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "revenue_prior",
+      "value": "119575",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "services_revenue",
+      "value": "26340",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "services_revenue_prior",
+      "value": "23117",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "iphone_revenue",
+      "value": "69138",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "iphone_revenue_prior",
+      "value": "69702",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "mac_revenue",
+      "value": "8987",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "mac_revenue_prior",
+      "value": "7780",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "ipad_revenue",
+      "value": "8088",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "ipad_revenue_prior",
+      "value": "7023",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "wearables_revenue",
+      "value": "11747",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "wearables_revenue_prior",
+      "value": "11953",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "americas_revenue",
+      "value": "52648",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "americas_revenue_prior",
+      "value": "50430",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "europe_revenue",
+      "value": "33861",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "europe_revenue_prior",
+      "value": "30397",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "china_revenue",
+      "value": "18513",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "china_revenue_prior",
+      "value": "20819",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "japan_revenue",
+      "value": "8987",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "japan_revenue_prior",
+      "value": "7767",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "rest_asia_revenue",
+      "value": "10291",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "rest_asia_revenue_prior",
+      "value": "10162",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "gross_profit",
+      "value": "58275",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "gross_profit_prior",
+      "value": "54855",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "operating_expenses",
+      "value": "15443",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "operating_expenses_prior",
+      "value": "14482",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "operating_income",
+      "value": "42832",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "operating_income_prior",
+      "value": "40373",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "net_income",
+      "value": "36330",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "net_income_prior",
+      "value": "33916",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "diluted_eps",
+      "value": "2.40",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_per_share",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "diluted_eps_prior",
+      "value": "2.18",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_per_share",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "operating_cash_flow",
+      "value": "29935",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "operating_cash_flow_prior",
+      "value": "39895",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "investing_cash_flow",
+      "value": "9792",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "investing_cash_flow_prior",
+      "value": "1927",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "financing_cash_flow",
+      "value": "-39371",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "financing_cash_flow_prior",
+      "value": "-30585",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "repurchases_cash_outflow",
+      "value": "23606",
+      "period": "2024-12-28_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "repurchases_cash_outflow_prior",
+      "value": "20139",
+      "period": "2023-12-30_quarter",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "cash",
+      "value": "30299",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "cash_prior",
+      "value": "29943",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "assets",
+      "value": "344085",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "assets_prior",
+      "value": "364980",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "liabilities",
+      "value": "277327",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "liabilities_prior",
+      "value": "308030",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "equity",
+      "value": "66758",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "equity_prior",
+      "value": "56950",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "current_liabilities",
+      "value": "144365",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "current_liabilities_prior",
+      "value": "176392",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "noncurrent_liabilities",
+      "value": "132962",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "noncurrent_liabilities_prior",
+      "value": "131638",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "current_marketable_securities",
+      "value": "23476",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "current_marketable_securities_prior",
+      "value": "35228",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "noncurrent_marketable_securities",
+      "value": "87593",
+      "period": "2024-12-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    },
+    {
+      "id": "noncurrent_marketable_securities_prior",
+      "value": "91479",
+      "period": "2024-09-28_instant",
+      "unit": "USD_million",
+      "scope": "Apple_consolidated",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "materiality_bps": null
+    }
+  ],
+  "identities": [
+    {
+      "id": "product_revenue",
+      "target": "revenue",
+      "terms": [
+        {
+          "id": "iphone_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "mac_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "ipad_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "wearables_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "services_revenue",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "geo_revenue",
+      "target": "revenue",
+      "terms": [
+        {
+          "id": "americas_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "europe_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "china_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "japan_revenue",
+          "coefficient": 1
+        },
+        {
+          "id": "rest_asia_revenue",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "balance_sheet",
+      "target": "assets",
+      "terms": [
+        {
+          "id": "liabilities",
+          "coefficient": 1
+        },
+        {
+          "id": "equity",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "liability_total",
+      "target": "liabilities",
+      "terms": [
+        {
+          "id": "current_liabilities",
+          "coefficient": 1
+        },
+        {
+          "id": "noncurrent_liabilities",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "operating_income",
+      "target": "operating_income",
+      "terms": [
+        {
+          "id": "gross_profit",
+          "coefficient": 1
+        },
+        {
+          "id": "operating_expenses",
+          "coefficient": -1
+        }
+      ]
+    },
+    {
+      "id": "product_revenue_prior",
+      "target": "revenue_prior",
+      "terms": [
+        {
+          "id": "iphone_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "mac_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "ipad_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "wearables_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "services_revenue_prior",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "geo_revenue_prior",
+      "target": "revenue_prior",
+      "terms": [
+        {
+          "id": "americas_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "europe_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "china_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "japan_revenue_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "rest_asia_revenue_prior",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "balance_sheet_prior",
+      "target": "assets_prior",
+      "terms": [
+        {
+          "id": "liabilities_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "equity_prior",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "liability_total_prior",
+      "target": "liabilities_prior",
+      "terms": [
+        {
+          "id": "current_liabilities_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "noncurrent_liabilities_prior",
+          "coefficient": 1
+        }
+      ]
+    },
+    {
+      "id": "operating_income_prior",
+      "target": "operating_income_prior",
+      "terms": [
+        {
+          "id": "gross_profit_prior",
+          "coefficient": 1
+        },
+        {
+          "id": "operating_expenses_prior",
+          "coefficient": -1
+        }
+      ]
+    }
+  ]
+}
