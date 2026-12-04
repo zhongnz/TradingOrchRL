@@ -1,0 +1,200 @@
+{
+  "models": [
+    {
+      "kind": "hypothetical_joint_observation_model",
+      "name": "uninformative",
+      "channels": [
+        "primary",
+        "xbrl",
+        "market"
+      ],
+      "atoms": [
+        {
+          "weight": 0.05,
+          "asset_return": -0.2,
+          "signals": {
+            "primary": "neutral",
+            "xbrl": "consistent",
+            "market": "flat"
+          }
+        },
+        {
+          "weight": 0.2,
+          "asset_return": -0.04,
+          "signals": {
+            "primary": "neutral",
+            "xbrl": "consistent",
+            "market": "flat"
+          }
+        },
+        {
+          "weight": 0.75,
+          "asset_return": 0.03,
+          "signals": {
+            "primary": "neutral",
+            "xbrl": "consistent",
+            "market": "flat"
+          }
+        }
+      ],
+      "note": "Negative control: acquisition changes no beliefs."
+    },
+    {
+      "kind": "hypothetical_joint_observation_model",
+      "name": "noisy_redundant",
+      "channels": [
+        "primary",
+        "xbrl",
+        "market"
+      ],
+      "atoms": [
+        {
+          "weight": 0.04,
+          "asset_return": -0.2,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "adverse",
+            "market": "down"
+          }
+        },
+        {
+          "weight": 0.01,
+          "asset_return": -0.2,
+          "signals": {
+            "primary": "benign",
+            "xbrl": "benign",
+            "market": "flat"
+          }
+        },
+        {
+          "weight": 0.12,
+          "asset_return": -0.04,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "adverse",
+            "market": "down"
+          }
+        },
+        {
+          "weight": 0.08,
+          "asset_return": -0.04,
+          "signals": {
+            "primary": "benign",
+            "xbrl": "benign",
+            "market": "flat"
+          }
+        },
+        {
+          "weight": 0.15,
+          "asset_return": 0.03,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "adverse",
+            "market": "down"
+          }
+        },
+        {
+          "weight": 0.6,
+          "asset_return": 0.03,
+          "signals": {
+            "primary": "benign",
+            "xbrl": "benign",
+            "market": "flat"
+          }
+        }
+      ],
+      "note": "Perfectly redundant categorical channels; same underlying noisy signal, no independent likelihood multiplication."
+    },
+    {
+      "kind": "hypothetical_joint_observation_model",
+      "name": "complementary",
+      "channels": [
+        "primary",
+        "xbrl"
+      ],
+      "atoms": [
+        {
+          "weight": 0.25,
+          "asset_return": -0.2,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "consistent"
+          }
+        },
+        {
+          "weight": 0.25,
+          "asset_return": 0.15,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "contradicted"
+          }
+        },
+        {
+          "weight": 0.25,
+          "asset_return": 0.15,
+          "signals": {
+            "primary": "benign",
+            "xbrl": "consistent"
+          }
+        },
+        {
+          "weight": 0.25,
+          "asset_return": -0.2,
+          "signals": {
+            "primary": "benign",
+            "xbrl": "contradicted"
+          }
+        }
+      ],
+      "note": "Synthetic XOR diagnostic, each channel marginally uninformative, joint observation reveals return. Not an empirical claim."
+    },
+    {
+      "kind": "hypothetical_joint_observation_model",
+      "name": "missing_verification",
+      "channels": [
+        "primary",
+        "xbrl",
+        "market"
+      ],
+      "atoms": [
+        {
+          "weight": 0.05,
+          "asset_return": -0.2,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "unavailable",
+            "market": "down"
+          }
+        },
+        {
+          "weight": 0.2,
+          "asset_return": -0.04,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "consistent",
+            "market": "flat"
+          }
+        },
+        {
+          "weight": 0.15,
+          "asset_return": 0.03,
+          "signals": {
+            "primary": "adverse",
+            "xbrl": "consistent",
+            "market": "flat"
+          }
+        },
+        {
+          "weight": 0.6,
+          "asset_return": 0.03,
+          "signals": {
+            "primary": "benign",
+            "xbrl": "unavailable",
+            "market": "flat"
+          }
+        }
+      ],
+      "note": "Nonrandom missingness can carry information in a specified joint model; no assumption of independent evidence."
+    }
+  ]
+}
