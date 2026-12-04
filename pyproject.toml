@@ -19,6 +19,7 @@ tradingorchrl = "tradingorchrl.experiment:cli"
 tradingorchrl-sweep = "tradingorchrl.sweep:cli"
 tradingorchrl-diagnose = "tradingorchrl.diagnostics:cli"
 tradingorchrl-calibrate = "tradingorchrl.calibration:cli"
+tradingorchrl-governance = "tradingorchrl.controlled_experiment:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
