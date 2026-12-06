@@ -28,6 +28,7 @@ tradingorchrl-condition = "tradingorchrl.condition:cli"
 tradingorchrl-dataset = "tradingorchrl.dataset:cli"
 tradingorchrl-market-labels = "tradingorchrl.market_outcomes:cli"
 tradingorchrl-financial-features = "tradingorchrl.financial_extraction:cli"
+tradingorchrl-branching = "tradingorchrl.branching:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
