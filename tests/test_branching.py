@@ -52,3 +52,20 @@ def test_rank_schedule_checkpoint_and_review(tmp_path):
 
     scored=json.loads((tmp_path/"scored"/"reviewed_metrics.json").read_text())
     assert all("Fact-level reviewed coverage" in r["note"] and "ever-correct coverage" in r["cumulative_note"] for r in scored)
+
+def test_six_design_all_events():
+    es=[event(3,"000002"),event(2,"000001")]
+    assert select(es,None,None)==es[::-1]
+    ts=schedule(select(es,None,None),3,42,"six")
+    assert len(ts)==36 and sum(len(t["branch"]) for t in ts)==60
+    assert all(len({tuple(t["branch"]) for t in ts[i:i+6]})==6 for i in range(0,len(ts),6))
+
+def test_review_triage_and_transitions():
+    from tradingorchrl.branch_review import candidates,transition_counts
+    f=dict(id="revenue_current",metric_id="revenue",period="2025-03-31_quarter",scope="as_reported",unit="USD_million",value="44100",source_id="S")
+    cs=candidates(f,"Revenue was $44.1 billion in Q1.",{"S"})
+    assert len(cs)==1 and cs[0]["numeric_only_status"]=="within_rounding"
+    assert cs[0]["period"] is None and cs[0]["scope"] is None
+    assert candidates(f,"Revenue grew 69%.",{"S"})==[]
+    result=transition_counts({"a":"incorrect","b":"correct","c":"omitted"},{"a":"correct","b":"incorrect","c":"correct"})
+    assert result["corrected"]==result["correct_to_incorrect"]==result["omitted_to_correct"]==1

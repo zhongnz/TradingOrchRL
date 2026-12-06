@@ -16,6 +16,7 @@ from .sweep import prepare_output_dir
 from .tradingagents_adapter import NativeAnalyst, UPSTREAM_COMMIT
 
 PROTOCOL="development_branching_v1"
+SIX_BRANCHES=BRANCHES+(("news","news"),("fundamentals","fundamentals"))
 
 def load_development(path,allow_assumed):
     m=read(Path(path)/"manifest.json")
@@ -32,24 +33,27 @@ def load_development(path,allow_assumed):
     return m,events
 
 def select(events,tickers,rank):
-    if type(rank) is not int or rank<1:
+    if rank is not None and (type(rank) is not int or rank<1):
         raise ValueError("positive chronological rank required")
     grouped=defaultdict(list)
     for e in events:
         grouped[e.ticker].append(e)
     names=sorted(grouped) if tickers is None else sorted(tickers)
-    if not names or len(set(names))!=len(names) or any(len(grouped[t])<rank for t in names):
+    if not names or len(set(names))!=len(names) or any(len(grouped[t])<(rank or 1) for t in names):
         raise ValueError("missing issuer/rank or duplicate ticker")
-    return [sorted(grouped[t],key=lambda e:(timestamp(e.as_of),e.event_id))[rank-1] for t in names]
+    ordered=[sorted(grouped[t],key=lambda e:(timestamp(e.as_of),e.event_id)) for t in names]
+    return [e for group in ordered for e in group] if rank is None else [group[rank-1] for group in ordered]
 
-def schedule(events,repetitions,seed):
+def schedule(events,repetitions,seed,design="four"):
     if type(repetitions) is not int or repetitions<1:
         raise ValueError("positive repetitions required")
+    if design not in ("four","six"):
+        raise ValueError("unknown branch design")
     rng=random.Random(seed)
     trials=[]
     for e in events:
         for rep in range(repetitions):
-            branches=list(BRANCHES)
+            branches=list(SIX_BRANCHES if design=="six" else BRANCHES)
             rng.shuffle(branches)
             for b in branches:
                 trials.append(dict(trial_id=f"T{len(trials):04d}",event_id=e.event_id,
@@ -159,6 +163,7 @@ def score(prepared,reviewed,out):
     if len(by_id)!=len(reviews) or set(by_id)!=set(base) or {k["review_id"] for k in keys}!=set(base):
         raise ValueError("complete review set required")
     cumulative=defaultdict(set); cumulative_possible=defaultdict(set); rows=[]
+    previous={}; transitions=[]; numeric=[]
     for k in keys:
         rid=k["review_id"]; r=by_id[rid]
         if any(r[field]!=base[rid][field] for field in ("event_id","report","served_source_ids","recovered_claims","prior_reports")):
@@ -174,6 +179,12 @@ def score(prepared,reviewed,out):
         correct={f["fact_id"] for f in r["facts"] if f["status"]=="correct"}
         possible=correct|{f["fact_id"] for f in r["facts"] if f["status"]=="indeterminate"}
         tid=k["trial_id"]; prev=cumulative[tid].copy()
+        from .branch_review import transition_counts, numerical_audit
+        labels={f["fact_id"]:f["status"] for f in r["facts"]}
+        numeric.extend(dict(review_id=rid,**x) for x in numerical_audit(refs[k["event_id"]],r))
+        if k["step"]==1:
+            transitions.append(dict(**k,**transition_counts(previous[tid],labels)))
+        previous[tid]=labels
         cumulative[tid].update(correct); cumulative_possible[tid].update(possible)
         n=metrics["inventory_size"]
         rows.append(dict(**k,**metrics,new_correct_facts=len(correct-prev),repeated_correct_facts=len(correct&prev),
@@ -191,6 +202,10 @@ def score(prepared,reviewed,out):
         for (b,s),rs in sorted(grouped.items())]
     dest=prepare_output_dir(out)
     atomic_json(dest/"reviewed_metrics.json",rows);atomic_json(dest/"summary.json",summary)
+    from .branch_review import paired_contrasts
+    atomic_json(dest/"fact_transitions.json",transitions)
+    atomic_json(dest/"numerical_audit.json",numeric)
+    atomic_json(dest/"paired_contrasts.json",paired_contrasts(rows))
     return summary
 
 def cli():
@@ -198,7 +213,11 @@ def cli():
     a=sub.add_parser("run")
     for n in ("split","output-dir","model","budget-usd","input-usd-per-million","output-usd-per-million"):
         a.add_argument("--"+n,required=True)
-    a.add_argument("--tickers",nargs="+");a.add_argument("--event-rank",type=int,default=2)
+    a.add_argument("--tickers",nargs="+")
+    selection=a.add_mutually_exclusive_group()
+    selection.add_argument("--event-rank",type=int,default=2)
+    selection.add_argument("--all-events",action="store_true")
+    a.add_argument("--design",choices=("four","six"),default="four")
     a.add_argument("--repetitions",type=int,default=1);a.add_argument("--order-seed",type=int,default=42)
     a.add_argument("--max-rounds",type=int,default=2);a.add_argument("--max-calls",type=int,required=True)
     a.add_argument("--input-token-ceiling",type=int,required=True);a.add_argument("--output-token-cap",type=int,default=2500)
@@ -208,14 +227,20 @@ def cli():
     for n in ("split","runs","inventory","output-dir"): b.add_argument("--"+n,required=True)
     c=sub.add_parser("score")
     for n in ("prepared","reviewed","output-dir"): c.add_argument("--"+n,required=True)
+    d=sub.add_parser("assist")
+    for n in ("prepared","output-dir"): d.add_argument("--"+n,required=True)
     x=p.parse_args()
+    if x.cmd=="assist":
+        from .branch_review import assist
+        print(json.dumps(assist(x.prepared,x.output_dir),indent=2));return
     if x.cmd=="prepare":
         print(json.dumps(prepare(x.split,x.runs,x.inventory,x.output_dir),indent=2));return
     if x.cmd=="score":
         print(json.dumps(score(x.prepared,x.reviewed,x.output_dir),indent=2));return
     m,all_events=load_development(x.split,x.allow_assumed_availability)
-    events=select(all_events,x.tickers,x.event_rank)
-    trials=schedule(events,x.repetitions,x.order_seed)
+    rank=None if x.all_events else x.event_rank
+    events=select(all_events,x.tickers,rank)
+    trials=schedule(events,x.repetitions,x.order_seed,x.design)
     workers=sum(len(t["branch"]) for t in trials)
     limit,ir,orr=map(money,(x.budget_usd,x.input_usd_per_million,x.output_usd_per_million))
     if min(limit,ir,orr)<=0 or min(x.max_calls,x.input_token_ceiling,x.output_token_cap)<1 or not 1<=x.max_rounds<=5:
@@ -224,9 +249,11 @@ def cli():
         p.error("selected event exceeds adapter snapshot limit")
     reservation=(ir*x.input_token_ceiling+orr*x.output_token_cap)/1000000
     plan=dict(protocol=PROTOCOL,split_sha256=fingerprint(m),upstream_commit=UPSTREAM_COMMIT,
-        model=x.model,variant="C",event_rank=x.event_rank,repetitions=x.repetitions,order_seed=x.order_seed,
+        model=x.model,variant="C",event_rank=rank,repetitions=x.repetitions,order_seed=x.order_seed,
         trials=trials,max_rounds=x.max_rounds,input_cap=x.input_token_ceiling,output_cap=x.output_token_cap,
         input_rate=str(ir),output_rate=str(orr),allow_assumed=x.allow_assumed_availability)
+    if x.design=="six":
+        plan["design"]="six"
     if x.dry_run:
         print(json.dumps(dict(plan=plan,events=len(events),trajectories=len(trials),workers=workers,
             max_model_turns=workers*(x.max_rounds+1),reservation_per_call_usd=str(reservation),
