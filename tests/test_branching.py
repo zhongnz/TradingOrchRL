@@ -49,3 +49,6 @@ def test_rank_schedule_checkpoint_and_review(tmp_path):
     summary=score(prepared,reviewed,tmp_path/"scored")
     assert len(summary)==6
     assert all(r["mean_new_correct_facts"]==(1 if r["step"]==0 else 0) for r in summary)
+
+    scored=json.loads((tmp_path/"scored"/"reviewed_metrics.json").read_text())
+    assert all("Fact-level reviewed coverage" in r["note"] and "ever-correct coverage" in r["cumulative_note"] for r in scored)

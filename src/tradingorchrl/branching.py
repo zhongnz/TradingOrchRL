@@ -178,7 +178,7 @@ def score(prepared,reviewed,out):
         n=metrics["inventory_size"]
         rows.append(dict(**k,**metrics,new_correct_facts=len(correct-prev),repeated_correct_facts=len(correct&prev),
             cumulative_coverage_lower=len(cumulative[tid])/n,cumulative_coverage_upper=len(cumulative_possible[tid])/n,
-            note="Cumulative discovery is ever-correct coverage, not final report consistency or independent verification."))
+            cumulative_note="Cumulative discovery is ever-correct coverage, not final report consistency or independent verification."))
     grouped=defaultdict(list)
     for r in rows:
         grouped[(tuple(r["branch"]),r["step"])].append(r)
