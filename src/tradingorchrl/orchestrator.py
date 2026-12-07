@@ -235,117 +235,31 @@ def search_passages(verifier,objective):
             break
     return dict(passages=result,note="Lexical retrieval only; missing matches do not establish absence.")
 
-def run(event,mandate,supervisor,backend,*,allow_assumed=False,persist=None,budget=None,clock=time.monotonic):
-    event.validate(allow_assumed);mandate.validate()
-    registry=Registry(event);verifier=TargetedVerifier(event,allow_assumed)
-    gate=Gate(mandate);tasks={};trace=[];counts={};executions=0
-    records=[];final=None;status="in_progress";started=clock();invalid=0
-    def result():
-        return dict(kind=VERSION,event_id=event.event_id,event_sha256=fingerprint(event.to_dict()),
-            ticker=event.ticker,as_of=event.as_of,mandate=asdict(mandate),supervisor=supervisor.kind,
-            backend=backend.kind,status=status,tasks=deepcopy(list(tasks.values())),trace=deepcopy(trace),
-            registry=registry.snapshot(),analyst_records=deepcopy(records),final=deepcopy(final),
-            executions=executions,capability_counts=deepcopy(counts),
-            budget=budget.summary() if budget else None,elapsed_seconds=max(0.,clock()-started),
-            note="Research only. All findings unreviewed; source checks are not semantic validation. Deadline checked between actions; not a hard wall-clock kill.")
-    def save():
-        if persist is not None:
-            persist(result())
-    def expired():
-        return clock()-started>=mandate.deadline_seconds
-    save()
-    for number in range(mandate.max_decisions):
-        if expired():
-            status="deadline_review_required";break
-        view=dict(decision_number=number,mandate=asdict(mandate),
-            scope=dict(event_id=event.event_id,ticker=event.ticker,as_of=event.as_of,
-                       sources=[dict(source_id=s.source_id,family=s.family,sha256=s.sha256) for s in event.sources]),
-            capabilities={c:CAPABILITIES[c] for c in mandate.allowed},
-            action_schemas={k:sorted(v) for k,v in ACTIONS.items()},
-            tasks=list(tasks.values()),registry=registry.snapshot(),
-            remaining_executions=mandate.max_executions-executions,
-            remaining_decisions=mandate.max_decisions-number,
-            remaining_seconds=max(0.,mandate.deadline_seconds-(clock()-started)),
-            capability_counts=counts,budget=budget.summary() if budget else None,
-            last_rejection=trace[-1].get("error") if trace and trace[-1]["status"]=="rejected" else None)
-        row=dict(decision=number,state_sha256=fingerprint(view),status="proposing")
-        trace.append(row);save()
-        try:
-            raw=supervisor.propose(deepcopy(view))
-        except BudgetExceeded:
-            row["status"]="budget_blocked";status="budget_review_required";save();break
-        except Exception:
-            row["status"]="supervisor_failed";status="failed_review_required";save();break
-        row["proposal"]=raw if isinstance(raw,(str,dict)) else None
-        if expired():
-            row["status"]="deadline_blocked";status="deadline_review_required";save();break
-        try:
-            a=gate.check(raw,tasks,registry,executions,counts)
-        except (ValueError,TypeError,KeyError) as err:
-            row.update(status="rejected",error=str(err)[:500]);invalid+=1;save()
-            if invalid>=3:
-                status="invalid_proposals_review_required";break
-            continue
-        invalid=0;row.update(action=a,status="accepted");kind=a["action"]
-        if kind=="create":
-            tid=f"T{len(tasks):03d}"
-            tasks[tid]=dict(id=tid,index=len(tasks),capability=a["capability"],objective=a["objective"],
-                depends_on=a["depends_on"],claim_ids=a["claim_ids"],status="pending",result=None,revision=0)
-            row["task_id"]=tid
-        elif kind=="revise":
-            t=tasks[a["task_id"]]
-            t.update(objective=a["objective"],depends_on=a["depends_on"],claim_ids=a["claim_ids"],revision=t["revision"]+1)
-        elif kind=="cancel":
-            tasks[a["task_id"]]["status"]="cancelled"
-        elif kind=="escalate":
-            status="escalated_review_required";final=dict(reason=a["rationale"]);save();break
-        elif kind=="finish":
-            final=dict(findings=[dict(**f,claim=registry.claims[f["claim_id"]]["claim"],semantic_status="unreviewed") for f in a["findings"]],
-                uncertainties=a["uncertainties"],reason=a["rationale"],human_review_required=True)
-            status="finished_review_required";save();break
-        elif kind=="execute":
-            t=tasks[a["task_id"]];cap=t["capability"]
-            t["status"]="running";executions+=1;counts[cap]=counts.get(cap,0)+1
-            row["status"]="executing";save()
-            begin=clock()
-            try:
-                if cap in ("fundamentals","news"):
-                    # Dependencies are explicit. No unrelated report is silently supplied.
-                    context=[dict(role=tasks[d]["capability"],report=json.dumps(tasks[d]["result"],ensure_ascii=False))
-                             for d in t["depends_on"]]
-                    if sum(len(r["report"]) for r in context)>60000:
-                        raise ValueError("dependency context exceeds ceiling")
-                    record=backend.execute(cap,event,t["objective"],context,t["id"])
-                    if record["role"]!=cap or record["variant"]!="C":
-                        raise ValueError("worker identity mismatch")
-                    obs=registry.ingest(event,record,len(records));records.append(dict(task_id=t["id"],record=record))
-                    t["result"]=dict(report=record["report"],observable=obs,
-                        reported_usd=resource_cost(record,getattr(backend,"rates",None)))
-                    if not obs["report_present"]:
-                        raise ValueError("empty analyst report")
-                elif cap=="retrieve":
-                    t["result"]=search_passages(verifier,t["objective"])
-                elif cap=="verify":
-                    t["result"]=dict(verifications=verifier.verify(registry,t["claim_ids"]))
-                elif cap=="stress":
-                    t["result"]=stress_scenarios(Config(exposure_bps=mandate.exposure_bps,lam=mandate.risk_aversion))
-                t["status"]="completed";row["status"]="completed"
-            except BudgetExceeded:
-                t["status"]="failed";row["status"]="budget_blocked";status="budget_review_required";save();break
-            except Exception:
-                t["status"]="failed";row["status"]="task_failed"
-                t["error"]="Capability failed; inspect durable trace and replan or escalate."
-            finally:
-                t["elapsed_seconds"]=max(0.,clock()-begin)
-        save()
-    if status=="in_progress":
-        status="decision_limit_review_required"
-    save()
-    return result()
+def run(event,mandate,supervisor,backend,*,allow_assumed=False,persist=None,budget=None,clock=time.monotonic,
+        runtime="reference",checkpoint_path=None,approve=None):
+    from .orchestration_runtime import Runtime,reference
+    engine=Runtime(event,mandate,supervisor,backend,allow_assumed=allow_assumed,
+                   persist=persist,budget=budget,clock=clock)
+    if runtime=="reference":
+        if approve is not None:
+            raise ValueError("approval interrupts require LangGraph")
+        return reference(engine)
+    if runtime=="langgraph":
+        if checkpoint_path is None:
+            raise ValueError("graph runtime requires a fresh checkpoint path")
+        from .graph_runtime import run_graph
+        return run_graph(engine,checkpoint_path,approve=approve)
+    raise ValueError("unknown runtime")
+
 
 def launch(event,mandate,output,*,paid=False,confirmed=False,terms=None,allow_assumed=False,
-           supervisor_factory=None,backend_factory=None):
+           supervisor_factory=None,backend_factory=None,runtime="reference",approve=None):
     event.validate(allow_assumed);mandate.validate()
+    if runtime not in ("reference","langgraph") or (approve is not None and runtime!="langgraph"):
+        raise ValueError("invalid runtime or approval configuration")
+    if runtime=="langgraph":
+        # Fail before creating the run directory if the optional extra is missing.
+        from langgraph.checkpoint.sqlite import SqliteSaver
     if paid:
         if confirmed is not True or terms is None:
             raise ValueError("explicit paid consent and limits required")
@@ -356,6 +270,7 @@ def launch(event,mandate,output,*,paid=False,confirmed=False,terms=None,allow_as
         raise ValueError("offline mode supports the synthetic fixture only; do not mislabel historical output")
     plan=dict(kind=VERSION,event_sha256=fingerprint(event.to_dict()),mandate=asdict(mandate),
               paid=paid,paid_terms=asdict(terms) if terms else None,allow_assumed=allow_assumed,
+              runtime=runtime,review_executions=approve is not None,
               supervisor_prompt_sha256=fingerprint(SYSTEM),upstream_commit=UPSTREAM_COMMIT)
     with locked_run(output,False,plan) as root:
         budget=None
@@ -371,8 +286,13 @@ def launch(event,mandate,output,*,paid=False,confirmed=False,terms=None,allow_as
                 max_rounds=terms.max_rounds,allow_assumed=allow_assumed,budget=budget)))
         else:
             supervisor=DemoSupervisor();backend=OfflineBackend()
-        return run(event,mandate,supervisor,backend,allow_assumed=allow_assumed,budget=budget,
-                   persist=lambda r:atomic_json(root/"orchestration.json",r))
+        def persist_result(r):
+            atomic_json(root/"orchestration.json",dict(r,runtime=runtime))
+        result=run(event,mandate,supervisor,backend,allow_assumed=allow_assumed,budget=budget,
+                   persist=persist_result,runtime=runtime,
+                   checkpoint_path=root/"graph-checkpoints.sqlite" if runtime=="langgraph" else None,
+                   approve=approve)
+        return dict(result,runtime=runtime)
 
 def cli():
     p=argparse.ArgumentParser(description=__doc__)
@@ -383,6 +303,8 @@ def cli():
     p.add_argument("--allow",nargs="+",choices=tuple(CAPABILITIES),default=list(CAPABILITIES))
     p.add_argument("--split");p.add_argument("--event-id");p.add_argument("--allow-assumed-availability",action="store_true")
     p.add_argument("--execute-paid",action="store_true")
+    p.add_argument("--runtime",choices=("reference","langgraph"),default="reference")
+    p.add_argument("--review-executions",action="store_true",help="Explicit terminal approval before every task execution (LangGraph only)")
     for n in ("model","input-usd-per-million","output-usd-per-million","budget-usd"):
         p.add_argument("--"+n)
     p.add_argument("--input-token-ceiling",type=int);p.add_argument("--output-token-cap",type=int,default=4000)
@@ -402,5 +324,11 @@ def cli():
             a.output_usd_per_million,a.max_calls,a.budget_usd,a.max_rounds)
     elif a.split or a.event_id:
         p.error("historical native execution requires --execute-paid")
-    r=launch(event,mandate,a.output_dir,paid=a.execute_paid,confirmed=a.execute_paid,terms=terms,allow_assumed=a.allow_assumed_availability)
-    print(json.dumps({k:r[k] for k in ("kind","supervisor","backend","status","executions","capability_counts","budget","final")},indent=2))
+    if a.review_executions and a.runtime!="langgraph":
+        p.error("--review-executions requires --runtime langgraph")
+    def approve(request):
+        print(json.dumps(request,indent=2))
+        return input("Approve this task? Type approve to proceed: ").strip()=="approve"
+    r=launch(event,mandate,a.output_dir,paid=a.execute_paid,confirmed=a.execute_paid,terms=terms,
+        allow_assumed=a.allow_assumed_availability,runtime=a.runtime,approve=approve if a.review_executions else None)
+    print(json.dumps({k:r[k] for k in ("kind","runtime","supervisor","backend","status","executions","capability_counts","budget","final")},indent=2))

@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e ".[test,gym,workbench]"
+      - run: pip install -e ".[test,gym,workbench,graph]"
       - run: pytest -q
       - run: tradingorchrl --episodes 16 --batches 1 --batch-size 16 --stress --checkpoint-every 1 --trajectories --output results/ci.json
       - run: tradingorchrl-sweep --seeds 42,44 --lambdas 0,0.5 --episodes 16 --batches 1 --batch-size 16 --output-dir results/ci-sweep
