@@ -27,10 +27,10 @@ class Registry:
         self.reports=[]
         self.verifications=[]
 
-    def ingest(self,event,record,step):
+    def ingest(self,event,record,step,*,observation=None):
         if fingerprint(event.to_dict())!=self.event_hash:
             raise ValueError("registry event mismatch")
-        obs=observable(event,record)
+        obs=observable(event,record) if observation is None else observation
         report_id=f"R{step:03d}"
         if any(r["report_id"]==report_id for r in self.reports):
             raise ValueError("duplicate report identity")

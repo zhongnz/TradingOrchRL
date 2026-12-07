@@ -189,7 +189,7 @@ class Runtime:
                     record=self.backend.execute(cap,self.event,t["objective"],context,t["id"])
                     if record["role"]!=cap or record["variant"]!="C":
                         raise ValueError("worker identity mismatch")
-                    obs=reg.ingest(self.event,record,len(s["records"]))
+                    obs=self.ingest(reg,record,len(s["records"]))
                     s["records"].append(dict(task_id=t["id"],record=record))
                     t["result"]=dict(report=record["report"],observable=obs,
                         reported_usd=resource_cost(record,getattr(self.backend,"rates",None)))
@@ -210,6 +210,9 @@ class Runtime:
         s["registry"]=reg.snapshot()
         self.save(s)
         return s
+
+    def ingest(self,reg,record,step):
+        return reg.ingest(self.event,record,step)
 
     def local_result(self,t):
         if t["capability"]=="retrieve":
