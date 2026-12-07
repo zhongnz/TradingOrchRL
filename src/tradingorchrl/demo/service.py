@@ -17,7 +17,9 @@ from ..resource_runtime import ResourceRuntime,ResourceSupervisor,PROMPT_RESOURC
 from ..tradingagents_adapter import NativeAnalyst,UPSTREAM_COMMIT
 from ..workbench import fixture
 from .policy_adapter import FixedRuntime,FixedSupervisor,FixtureSupervisor
-from .native_learning import Spec,prepare
+from .native_learning import Spec,prepare,environment_for
+from .matched import PROTOCOL,MatchedSupervisor,Selector,SELECT_PROMPT,SELECT_SCHEMA
+from .convergence import METHODS
 from .learned_runtime import LearnedRuntime,LearnedSupervisor,MatchedNativeBackend,MeasuredFixtureBackend
 
 VERSION="demo_single_investigation_v1"
@@ -32,7 +34,8 @@ class MalformedFixture(OfflineBackend):
 def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixture",terms=None,
             confirmed=False,allow_assumed=False,financial=None,inject_failure=False,
             transitions=None,training_updates=60,training_batch_size=128,training_seed=42,
-            loss_model="legacy",risk_alpha=.95,latency_bps_per_second=.02):
+            loss_model="legacy",risk_alpha=.95,latency_bps_per_second=.02,
+            matched=False,training_method="sampled"):
     if policy not in ("adaptive","fixed","rl","rsrl") or mode not in ("fixture","native"):
         raise ValueError("unsupported demo policy/backend")
     if profile not in ("general",*CASES):
@@ -47,8 +50,11 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
     elif event.to_dict()!=fixture().to_dict() or terms is not None or financial is not None:
         raise ValueError("fixture mode accepts only invented fixture evidence, no financial mapping or paid terms")
     learned=policy in ("rl","rsrl")
-    artifact=None
-    if learned:
+    artifact=None;protocol=None
+    restricted=learned or matched
+    if training_method not in METHODS or (not learned and training_method!="sampled"):
+        raise ValueError("invalid training method")
+    if restricted:
         if profile not in ("summary","position_risk") or financial is not None or inject_failure:
             raise ValueError("learned demo supports summary/position risk only; no financial mapping or injected failure")
         roles=tuple(c for c in ("fundamentals","news") if c in mandate.allowed)
@@ -57,13 +63,21 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
             raise ValueError("position-risk learned run requires stress and verify permissions")
         max_workers=min(2,mandate.max_executions-reserved,mandate.max_tasks-reserved)
         if max_workers<1:raise ValueError("insufficient slots for learned acquisitions and mandatory deliverables")
-        spec=Spec(exposure_bps=mandate.exposure_bps,lam=mandate.risk_aversion if policy=="rsrl" else 0.,
+        spec=Spec(exposure_bps=mandate.exposure_bps,lam=0. if policy=="rl" else mandate.risk_aversion if matched or policy=="rsrl" else 0.,
                   max_workers=max_workers,allowed=roles,loss_model=loss_model,alpha=risk_alpha,
                   latency_bps_per_second=latency_bps_per_second,worker_budget_usd=float(terms.budget_usd) if terms else 2.,
                   worker_deadline_seconds=mandate.deadline_seconds).validate()
         if policy=="rsrl" and spec.lam<=0:raise ValueError("RSRL requires positive risk aversion")
-        environment,trained,artifact=prepare(event,spec,transitions=transitions,fixture=mode=="fixture",
-                                             updates=training_updates,batch_size=training_batch_size,seed=training_seed)
+        if learned:
+            environment,trained,artifact=prepare(event,spec,transitions=transitions,fixture=mode=="fixture",
+                                             updates=training_updates,batch_size=training_batch_size,seed=training_seed,method=training_method)
+            provenance=artifact["provenance"]
+        else:
+            environment,provenance=environment_for(event,spec,transitions=transitions,fixture=mode=="fixture")
+        if matched:
+            common_spec=asdict(spec);common_spec["lam"]=mandate.risk_aversion
+            protocol=dict(kind=PROTOCOL,spec=common_spec,provenance=provenance,
+                          selection_prompt_sha256=fingerprint(SELECT_PROMPT),selection_schema_sha256=fingerprint(SELECT_SCHEMA))
     elif transitions is not None:
         raise ValueError("transition archive is only used by learned policies")
     p=dict(kind=VERSION,mode=mode,policy=policy,completion_profile=profile,mandate=asdict(mandate),
@@ -72,6 +86,7 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
            prompt_sha256=fingerprint(PROMPT_RESOURCE),response_schema_sha256=fingerprint(RESPONSE_FORMAT),
            upstream_commit=UPSTREAM_COMMIT,inject_failure=inject_failure,
            learned_artifact_sha256=fingerprint(artifact) if artifact else None)
+    if matched:p["matched_protocol"]=protocol
     with locked_run(out,False,p) as root:
         atomic_json(root/"job.json",dict(status="running"))
         try:
@@ -84,19 +99,22 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
                 llm=ChatOpenAI(model=terms.model,base_url="https://api.openai.com/v1",max_retries=0,
                                timeout=90,max_tokens=terms.output_cap)
                 supervisor=ResourceSupervisor(llm.bind(response_format=RESPONSE_FORMAT),ledger,terms.model)
-                backend=(MatchedNativeBackend if learned else NativeBackend)(NativeAnalyst(llm,terms.model,max_rounds=terms.max_rounds,
+                backend=(MatchedNativeBackend if restricted else NativeBackend)(NativeAnalyst(llm,terms.model,max_rounds=terms.max_rounds,
                                                      allow_assumed=allow_assumed,budget=ledger))
             else:
                 supervisor=FixtureSupervisor()
-                backend=MeasuredFixtureBackend() if learned else MalformedFixture() if inject_failure else OfflineBackend()
-            if policy=="fixed":
-                supervisor=FixedSupervisor(supervisor,profile,financial is not None)
+                backend=MeasuredFixtureBackend() if restricted else MalformedFixture() if inject_failure else OfflineBackend()
             if learned:supervisor=LearnedSupervisor(environment,trained,artifact,supervisor,seed=training_seed)
+            elif matched:
+                selector=Selector(llm.bind(response_format=SELECT_SCHEMA),ledger) if mode=="native" and policy=="adaptive" else None
+                supervisor=MatchedSupervisor(environment,supervisor,policy,selector)
+            elif policy=="fixed":
+                supervisor=FixedSupervisor(supervisor,profile,financial is not None)
             def persist(s):
                 if artifact:s["learned_artifact_sha256"]=fingerprint(artifact)
                 atomic_json(root/"orchestration.json",s)
             r=run_plan(event,mandate,supervisor,backend,checkpoint_path=root/"graph-checkpoints.sqlite",
-                       profile=profile,runtime_cls=LearnedRuntime if learned else FixedRuntime if policy=="fixed" else ResourceRuntime,
+                       profile=profile,runtime_cls=LearnedRuntime if restricted else FixedRuntime if policy=="fixed" else ResourceRuntime,
                        allow_assumed=allow_assumed,budget=ledger,financial=financial,persist=persist)
             if artifact:r["learned_artifact_sha256"]=fingerprint(artifact)
             atomic_json(root/"orchestration.json",r)
@@ -116,6 +134,8 @@ def cli():
     p.add_argument("--profile",choices=("general",*CASES),default="position_risk")
     p.add_argument("--allowed",nargs="+",choices=tuple(CAPABILITIES),default=list(CAPABILITIES))
     p.add_argument("--objective");p.add_argument("--output-dir",required=True)
+    p.add_argument("--matched",action="store_true",help="Use matched variant-C two-worker protocol for all policies")
+    p.add_argument("--training-method",choices=METHODS,default="sampled")
     p.add_argument("--loss-model",choices=("legacy","severity_mixture"),default="legacy")
     p.add_argument("--risk-alpha",type=float,default=.95)
     p.add_argument("--latency-bps-per-second",type=float,default=.02)
@@ -152,7 +172,8 @@ def cli():
               confirmed=a.execute_paid,allow_assumed=a.allow_assumed_availability,financial=financial,
               inject_failure=a.inject_failure,transitions=a.transitions,training_updates=a.training_updates,
               training_batch_size=a.training_batch_size,training_seed=a.training_seed,
-              loss_model=a.loss_model,risk_alpha=a.risk_alpha,latency_bps_per_second=a.latency_bps_per_second)
+              loss_model=a.loss_model,risk_alpha=a.risk_alpha,latency_bps_per_second=a.latency_bps_per_second,
+              matched=a.matched,training_method=a.training_method)
     print(json.dumps(dict(status=r["status"],output_dir=a.output_dir),indent=2))
 
 if __name__=="__main__":

@@ -87,6 +87,11 @@ class LearnedSupervisor:
         self.last_decision=None
         self.kind="learned_operational_rsrl" if environment.spec.lam else "learned_operational_rl"
 
+    def choose_action(self,o,options,v):
+        _,ids,p=self.policy.distribution(o,options)
+        chosen=ACTIONS[ids[int(self.rng.choice(len(ids),p=p))]]
+        return dict(origin="trained_policy",probabilities={ACTIONS[i]:float(w) for i,w in zip(ids,p)},action=chosen)
+
     def propose(self,v):
         b=v["learned_bridge"]
         if b.get("mandatory"):
@@ -97,14 +102,17 @@ class LearnedSupervisor:
             self.last_decision=dict(origin="independent_mask",action="escalate",reason=b["reason"])
             return dict(action="escalate",rationale=b["reason"] or "No supported acquisition.")
         o=Ops(**b["observation"]).validate()
-        _,ids,p=self.policy.distribution(o,options)
-        chosen=ACTIONS[ids[int(self.rng.choice(len(ids),p=p))]]
-        self.last_decision=dict(origin="trained_policy",observation=b["observation"],allowed=list(options),
-                                probabilities={ACTIONS[i]:float(w) for i,w in zip(ids,p)},action=chosen)
+        decision=self.choose_action(o,options,v)
+        chosen=decision["action"]
+        self.last_decision=dict(decision,observation=b["observation"],allowed=list(options))
+        if chosen not in options:
+            return dict(action="escalate",rationale="Controller selected no valid supported action; review required.")
         if chosen!="stop":
-            return worker_wave(chosen,b["prior_tasks"])
+            p=worker_wave(chosen,b["prior_tasks"])
+            p["rationale"]="Research allocation from "+self.last_decision["origin"]+"; independently validate acquisition."
+            return p
         if "finish" not in v["admissible"]["actions"]:
-            return dict(action="escalate",rationale="Learned STOP selected; independent completion requirements remain unmet.")
+            return dict(action="escalate",rationale="Controller STOP selected; independent completion requirements remain unmet.")
         # Never let the synthesis LLM choose another acquisition. The same
         # final synthesis model is reused, with only finish/escalate allowed.
         view=deepcopy(v);view["admissible"]["actions"]=["finish","escalate"]
@@ -118,7 +126,7 @@ class LearnedSupervisor:
             return dict(action="escalate",rationale="Final synthesis did not honour the learned stop boundary.")
         if a["action"]=="finish":
             a=deepcopy(a)
-            why="Learned STOP selected among supported options." if len(options)>1 else "STOP was the only supported learned action."
+            why="Controller STOP selected among supported options." if len(options)>1 else "STOP was the only supported controller action."
             a["rationale"]=why+" Analyst invocations: "+str(o.steps)+"/"+str(self.environment.spec.max_workers)+". Remaining task slots: "+str(v["admissible"]["resource_envelope"]["remaining_slots"])+". Mechanical deliverables met; financial semantics require human review."
             for finding in a.get("task_findings",[]):
                 task=next((t for t in v["tasks"] if t["id"]==finding["task_id"]),None)
