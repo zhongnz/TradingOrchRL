@@ -1,0 +1,19 @@
+{
+  "kind": "hypothetical_hybrid_scenario_v1",
+  "nav_usd": 100000000,
+  "exposure_bps": 500,
+  "prior": 0.25,
+  "adverse_return": -0.2,
+  "benign_return": 0.03,
+  "fund_accuracy": 0.5,
+  "news_accuracy": 0.5,
+  "repeat_accuracy": 0.5,
+  "hedge_fraction": 0.5,
+  "fee_bps": 12,
+  "half_life_seconds": 120,
+  "budget_usd": 0.1,
+  "deadline_seconds": 180,
+  "alpha": 0.95,
+  "lam": 0.5,
+  "eta_bps": 50
+}
