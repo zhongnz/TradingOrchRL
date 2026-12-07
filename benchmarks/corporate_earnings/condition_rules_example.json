@@ -1,6 +1,0 @@
-{
-  "kind": "hypothetical_feature_rules",
-  "primary_ocf_yoy_threshold": -0.1,
-  "market_return_threshold": -0.02,
-  "note": "Illustrative thresholds, not fitted or validated. XBRL coverage is not a return predictor."
-}
