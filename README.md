@@ -1,3 +1,10 @@
+## Reliable planning experiment (v0.4.1)
+
+Opt-in plan-level supervisor with bounded waves, admissible capability view,
+deterministic scheduling, report recovery and mechanical completion gates.
+Run the existing acceptance CLI with `--policy plan` and a fresh output
+directory. See [protocol](docs/21_reliable_planning.md).
+
 ## Financial intelligence foundation (v0.4)
 
 Three-mandate native acceptance suite (dry-run first), mapped primary
