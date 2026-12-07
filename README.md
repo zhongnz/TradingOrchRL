@@ -1,4 +1,6 @@
-# Hedge fund demo (v0.5-demo)
+# Hedge fund demo (v0.6 meeting demonstrator)
+
+For a consolidated four-policy comparison, run `streamlit run apps/meeting.py --server.address 127.0.0.1`. See [final meeting guide](docs/24_final_meeting.md) for offline convergence benchmarking, matched native execution, and rehearsal.
 
 Launch the unified local research terminal with `streamlit run apps/demo.py --server.address 127.0.0.1`. See [demo guide](docs/23_hedge_fund_demo.md) for authentic replay, live resource-aware execution, matched policy comparison and interactive risk simulation.
 
