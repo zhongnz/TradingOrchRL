@@ -1,3 +1,7 @@
+# Hedge fund demo (v0.5-demo)
+
+Launch the unified local research terminal with `streamlit run apps/demo.py --server.address 127.0.0.1`. See [demo guide](docs/23_hedge_fund_demo.md) for authentic replay, live resource-aware execution, matched policy comparison and interactive risk simulation.
+
 ## Resource-aware completion (v0.4.2)
 
 Opt-in `--policy resource`: structured supervisor schema, resource envelope,
