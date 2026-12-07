@@ -129,18 +129,23 @@ class DemoSupervisor:
         tasks=v["tasks"];claims=v["registry"]["claims"]
         def create(cap,objective,deps=(),ids=()):
             return dict(action="create",capability=cap,objective=objective,depends_on=list(deps),claim_ids=list(ids),rationale="Scripted fixture task.")
+        if not tasks and not any(c in v["capabilities"] for c in ("fundamentals","news","retrieve","stress")):
+            return dict(action="escalate",rationale="No usable initial capability in fixture policy.")
         if not tasks:
-            return create("fundamentals","Identify reported financial facts relevant to the mandate.")
+            return create(next((c for c in ("fundamentals","news","retrieve","stress") if c in v["capabilities"]),"fundamentals"),"Identify reported financial facts relevant to the mandate.")
         pending=next((t for t in tasks if t["status"]=="pending"),None)
+        if pending and v["remaining_executions"]<=0:
+            return dict(action="cancel",task_id=pending["id"],rationale="Fixture execution limit reached.")
         if pending:
             return dict(action="execute",task_id=pending["id"],rationale="Execute ready fixture task.")
         caps={t["capability"] for t in tasks}
         candidates=[c["claim_id"] for c in claims if not c["verification_ids"]]
-        if "verify" not in caps and candidates and "verify" in v["capabilities"]:
+        can_create=len(tasks)<v["mandate"]["max_tasks"] and v["remaining_executions"]>0
+        if can_create and "verify" not in caps and candidates and "verify" in v["capabilities"]:
             return create("verify","Locate supporting evidence for discovered claims.",[tasks[0]["id"]],candidates[:5])
-        if "stress" not in caps and "stress" in v["capabilities"]:
+        if can_create and "stress" not in caps and "stress" in v["capabilities"]:
             return create("stress","Calculate hypothetical exposure loss.",[tasks[0]["id"]])
-        if "news" not in caps and v["mandate"]["exposure_bps"]>=500 and "news" in v["capabilities"]:
+        if can_create and "news" not in caps and v["mandate"]["exposure_bps"]>=500 and "news" in v["capabilities"]:
             return create("news","Inspect further company disclosure.",[tasks[0]["id"]])
         return dict(action="finish",findings=[dict(claim_id=c["claim_id"],comment="Fixture claim; human review required.") for c in claims[:10]],
                     uncertainties=["All fixture facts and scenario assumptions are invented; no semantic verification."],
@@ -208,7 +213,7 @@ class Gate:
                 cid=text(f["claim_id"],"claim ID",64)
                 if cid not in registry.claims or cid in used:
                     raise ValueError("unknown or repeated finding claim")
-                used.add(cid);f["comment"]=text(f["comment"],"interpretation",2000)
+                used.add(cid);f["claim_id"]=cid;f["comment"]=text(f["comment"],"interpretation",2000)
             if registry.claims and not findings:
                 raise ValueError("finish must acknowledge recovered claims")
             a["uncertainties"]=strings(a["uncertainties"],"uncertainties",20,2000)

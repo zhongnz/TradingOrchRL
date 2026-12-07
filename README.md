@@ -1,3 +1,10 @@
+## Intelligent Orchestration (Milestone A)
+
+Bounded LLM task planning, dynamic dependency graph, native analyst delegation and local verification/stress capabilities. Scripted offline fixture or explicitly budgeted native execution; no empirically trained RL or trading. See [architecture and setup](docs/18_intelligent_orchestration.md).
+
+    pip install -e ".[test,gym,workbench]"
+    streamlit run apps/intelligent_workbench.py --server.address 127.0.0.1
+
 # TradingOrchRL
 
 **Risk-sensitive allocation of intelligence in agentic financial systems.**
