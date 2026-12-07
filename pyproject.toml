@@ -12,6 +12,7 @@ dependencies = ["numpy>=1.24,<3"]
 [project.optional-dependencies]
 test = ["pytest>=7,<9"]
 gym = ["gymnasium>=0.29,<2"]
+workbench = ["streamlit>=1.39,<2"]
 rl = ["gymnasium>=0.29,<2", "stable-baselines3>=2.3,<3", "sb3-contrib>=2.3,<3"]
 
 [project.scripts]
@@ -30,6 +31,7 @@ tradingorchrl-market-labels = "tradingorchrl.market_outcomes:cli"
 tradingorchrl-financial-features = "tradingorchrl.financial_extraction:cli"
 tradingorchrl-branching = "tradingorchrl.branching:cli"
 tradingorchrl-market-import = "tradingorchrl.market_import:cli"
+tradingorchrl-workbench = "tradingorchrl.workbench:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
