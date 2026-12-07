@@ -66,3 +66,29 @@ def test_launch_includes_runtime_and_no_restart(tmp_path):
     assert (root/"orchestration.json").exists()
     with pytest.raises(ValueError,match="not empty"):
         launch(fixture(),Mandate("Research"),root,runtime="langgraph")
+
+
+def test_shared_budget_graph_mock(tmp_path):
+    import json
+    from types import SimpleNamespace
+    from tradingorchrl.orchestrator import LLMSupervisor
+    from tradingorchrl.assurance_workbench import PaidTerms
+    from tradingorchrl.workbench import FixtureWorker
+    terms=PaidTerms("mock",1000,100,".4","1.6",3,"1")
+    class FakeLLM:
+        def invoke(self,messages):
+            view=json.loads(messages[-1][1])
+            return SimpleNamespace(content=json.dumps(DemoSupervisor().propose(view)),
+                usage_metadata=dict(input_tokens=20,output_tokens=20))
+    class FakeBackend(OfflineBackend):
+        def __init__(self,b): self.b=b
+        def execute(self,role,event,objective,context,task_id):
+            i=self.b.reserve({"role":role,"task":task_id})
+            self.b.finish(i,{"input_tokens":20,"output_tokens":20})
+            return FixtureWorker().run(role,event,context,variant="C")
+    r=launch(fixture(),Mandate("Research"),tmp_path/"paid-mock",paid=True,confirmed=True,
+        terms=terms,runtime="langgraph",supervisor_factory=lambda b:LLMSupervisor(FakeLLM(),b,"mock"),
+        backend_factory=FakeBackend,approve=lambda req:True)
+    assert r["status"]=="budget_review_required"
+    assert r["budget"]["attempts"]==3
+    assert r["executions"]==1 and len(r["analyst_records"])==1

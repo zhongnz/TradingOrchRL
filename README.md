@@ -1,3 +1,12 @@
+## LangGraph execution backend
+
+Optional local graph runtime, shared independent gate and capabilities,
+SQLite checkpoints and explicit terminal approval interrupts. No automatic
+paid replay or parallel execution. Install with
+`pip install -e ".[test,gym,workbench,graph]"` and select LangGraph in the
+intelligent workbench or pass `--runtime langgraph` to the CLI.
+See [runtime documentation](docs/19_langgraph_runtime.md).
+
 ## Intelligent Orchestration (Milestone A)
 
 Bounded LLM task planning, dynamic dependency graph, native analyst delegation and local verification/stress capabilities. Scripted offline fixture or explicitly budgeted native execution; no empirically trained RL or trading. See [architecture and setup](docs/18_intelligent_orchestration.md).

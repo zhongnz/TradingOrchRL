@@ -1,5 +1,6 @@
 """Local intelligent orchestration UI. Offline scripted or explicitly paid LLM."""
 import json
+from importlib.util import find_spec
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -16,6 +17,17 @@ st.warning("Research only. No trading, live market access, validated financial r
 
 with st.sidebar:
     mode=st.radio("Execution mode",["Offline scripted fixture","LLM + native financial analysts (paid)"])
+    available_runtimes=["reference"]
+    try:
+        if find_spec("langgraph.graph") is not None and find_spec("langgraph.checkpoint.sqlite") is not None:
+            available_runtimes.append("langgraph")
+    except (ModuleNotFoundError,ImportError):
+        pass
+    runtime=st.selectbox("Execution runtime",available_runtimes,format_func=lambda r:"LangGraph (local SQLite)" if r=="langgraph" else "Python reference")
+    if runtime=="langgraph":
+        st.caption("Separate graph nodes and durable local checkpoints. No automatic replay or cross-process resume; CLI supports explicit approval interrupts.")
+    elif len(available_runtimes)==1:
+        st.caption('Install the optional graph extra to enable LangGraph.')
     st.header("Mandate constraints")
     exposure=st.slider("Hypothetical exposure (NAV bps)",0,2000,500,25)
     risk=st.slider("Scenario risk aversion",0.,2.,.5,.05)
@@ -31,7 +43,7 @@ with st.sidebar:
 
 def render(r):
     st.subheader("Last submitted investigation")
-    st.caption(r["event_id"]+" · "+r["supervisor"]+" · "+r["backend"]+" · "+r["status"])
+    st.caption(r["event_id"]+" · "+r.get("runtime","reference")+" · "+r["supervisor"]+" · "+r["backend"]+" · "+r["status"])
     st.text(r["mandate"]["objective"])
     a,b,c,d=st.columns(4)
     a.metric("Tasks created",len(r["tasks"]))
@@ -131,7 +143,7 @@ try:
             st.session_state.pop("orchestration_result",None)
             st.session_state["orchestration_path"]=str(path)
             with st.spinner("Executing authorised investigation"):
-                r=launch(event,mandate,path,paid=paid,confirmed=confirmed if paid else False,terms=terms,allow_assumed=paid)
+                r=launch(event,mandate,path,paid=paid,confirmed=confirmed if paid else False,terms=terms,allow_assumed=paid,runtime=runtime)
             st.session_state["orchestration_result"]=r
         except Exception:
             st.error("Run rejected or failed. Check mandate, local API settings and any saved run directory. No automatic retry.")
