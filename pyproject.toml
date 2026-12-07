@@ -32,6 +32,7 @@ tradingorchrl-financial-features = "tradingorchrl.financial_extraction:cli"
 tradingorchrl-branching = "tradingorchrl.branching:cli"
 tradingorchrl-market-import = "tradingorchrl.market_import:cli"
 tradingorchrl-workbench = "tradingorchrl.workbench:cli"
+tradingorchrl-adjudicate = "tradingorchrl.adjudication:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

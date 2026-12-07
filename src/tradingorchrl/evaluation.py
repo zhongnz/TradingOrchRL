@@ -98,7 +98,7 @@ def decimal(value):
         raise ValueError("nonfinite number")
     return d
 
-SCALE={"USD":Decimal(1),"USD_million":Decimal(1000000),"USD_billion":Decimal(1000000000)}
+SCALE={"USD":Decimal(1),"USD_thousand":Decimal(1000),"USD_million":Decimal(1000000),"USD_billion":Decimal(1000000000)}
 def numerical_check(fact,observation):
     """Compare explicitly mapped numbers only; not an NLP entailment engine.
 
