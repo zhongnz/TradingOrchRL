@@ -25,3 +25,18 @@ def test_meeting_ui_without_local_archives():
     a=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"apps"/"meeting.py")).run()
     assert not a.exception
     assert a.title[0].value=="TradingOrchRL | Policy Arena"
+
+
+def test_meeting_ui_with_loaded_fixture(tmp_path):
+    pytest.importorskip("streamlit")
+    pytest.importorskip("langgraph.checkpoint.sqlite")
+    from streamlit.testing.v1 import AppTest
+    root=tmp_path/"meeting";run(fixture(),root,updates=2,batch_size=8)
+    a=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"apps"/"meeting.py"),default_timeout=20).run()
+    a.sidebar.text_input[0].set_value(str(root)).run()
+    assert not a.exception
+    assert any("SYNTHETIC FIXTURE" in x.value for x in a.markdown)
+    a.sidebar.radio[0].set_value("02 · Risk & learning").run()
+    assert not a.exception
+    a.sidebar.radio[0].set_value("03 · Historical replay").run()
+    assert not a.exception

@@ -78,11 +78,23 @@ a completed comparison.
 
 Read-only local view. Point sidebar at the suite, convergence and
 sensitivity JSON files. Run the existing tail_benchmark CLI if needed.
-The first tab shows four side-by-side actual trajectories and operational
-metrics. Second tab shows model-informed and sampled policies and the
-full precomputed risk sensitivity grid. Last tab opens genuine historical
-archives, clearly distinguished from matched four-way results. Export the
-verified operational comparison. No automatic paid actions.
+The first sidebar section is the executive scorecard: recorded cost/time,
+completion, task sequences and inspectable decision evidence. Task sequence
+cards are registration order; a separate dependency graph shows real edges.
+Raw unreviewed synthesis is collapsed by default. The second section shows
+modelled risk, stopping probabilities, convergence and the full precomputed
+sensitivity grid. Sampled methods average all recorded seeds; native and
+proxy metrics are never combined. The third section opens genuine historical
+archives. Timestamped sensitivity filenames are discovered automatically
+when no canonical file exists. Export the verified operational comparison.
+No automatic paid actions.
+
+For a consistent meeting theme, optionally launch with:
+
+    streamlit run apps/meeting.py --server.address 127.0.0.1 --theme.base light --theme.primaryColor '#007e80'
+
+The visual refresh changes presentation only; no algorithms, ledgers or
+archived experiment schemas were changed.
 
 For an actual live custom research investigation keep using apps/demo.py.
 No native financial validation, learned-policy superiority, or guarantee
