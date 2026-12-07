@@ -22,7 +22,7 @@ class Script:
 
 def test_recover_observed_unlabelled_fence_and_alias():
     e=fixture();r=FixtureWorker().run("fundamentals",e,[])
-    r["report"]="Analyst prose\n"+chr(96)*3+"\n"+json.dumps(dict(claims=[dict(claim="Revenue was $100 million.",citations=[dict(source_id="SYNTHETIC-1",exact_quote="Revenue was $100 million.")])]))+"\n"+chr(96)*3
+    r["report"]="Analyst prose\n"+chr(96)*3+"\n"+json.dumps(dict(claims=[dict(claim="Revenue was $100 million.",citations=[dict(source_id="SYNTHETIC-1",exact_quote="Revenue was $100 million.")])]))+"\n"+chr(96)*4
     obs=recover(e,r)
     assert obs["format_recovery"]=="single_unlabelled_json_block"
     assert obs["recovered_claims"]==1 and obs["exactly_quoted_claims"]==1

@@ -13,7 +13,8 @@ separate proposal, validation, wave registration and scheduling. No paid
 parallel execution, replay or approval path in this experimental policy.
 
 Report recovery is opt-in for the new policy: one complete unlabelled JSON
-claim block can be recovered; ambiguous blocks are rejected. Original
+claim block (including the observed three-backtick opening and four-backtick
+closing fence) can be recovered; ambiguous blocks are rejected. Original
 report, source boundary, citation repairs and quotation status remain
 auditable. No automatic claim invention or semantic certification.
 Regression tests model the previously observed unlabelled fence,

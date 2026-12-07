@@ -9,10 +9,10 @@ def recover(event,record):
     original["format_recovery"]="none"
     if len(report)>160000:
         return original
-    # Exactly one unambiguous JSON claim block. No invented closing delimiters,
+    # Exactly one unambiguous JSON claim block; tolerate the observed 3/4 fence mismatch. No invented closing delimiters,
     # string repair, or extraction of claims from arbitrary prose.
     candidates=[]
-    for match in re.finditer(r"(?m)^ {0,3}\x60{3}(?:json)?[ \t]*\r?\n([\s\S]*?)^ {0,3}\x60{3}[ \t]*(?:\r?$)",report,re.I):
+    for match in re.finditer(r"(?m)^ {0,3}\x60{3}(?:json)?[ \t]*\r?\n([\s\S]*?)^ {0,3}\x60{3,4}[ \t]*(?:\r?$)",report,re.I):
         try:
             obj=json.loads(match[1])
         except (ValueError,TypeError):
