@@ -147,7 +147,9 @@ def train(env,*,updates=60,batch_size=128,seed=42):
         # Fixed monetary scale; global eta from independent calibration batch.
         g=sum(r[2]*(v-b)/160. for r,v,b in zip(records,values,baseline))/batch_size
         p.weights-=.15*g
-        hist.append(dict(update=step+1,eta_bps=eta,mean_transformed_cost_bps=float(values.mean())))
+        excess=[max(0.,loss-eta) for _,loss,_ in records]
+        hist.append(dict(update=step+1,eta_bps=eta,mean_transformed_cost_bps=float(values.mean()),
+                         mean_positive_excess_bps=float(np.mean(excess)),zero_tail_excess=not any(excess)))
     return p,dict(kind=VERSION,feature_names=list(FEATURES),actions=list(ACTIONS),spec=asdict(c),weights=p.weights.tolist(),
                   updates=updates,batch_size=batch_size,seed=seed,initial_metrics=before,trained_metrics=evaluate(env,p),
                   training=hist,note="Sampled REINFORCE on donor operational increments; proxy ES, not financial ES. Training and exact evaluation share one hypothetical finite model.")

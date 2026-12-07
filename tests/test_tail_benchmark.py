@@ -37,3 +37,35 @@ def test_mixture_training_records_tail_signal_and_reproducibility():
 
 def test_invalid_shock_bound():
     with pytest.raises(ValueError):Spec(loss_model="severity_mixture",shock_fraction=.5).validate()
+
+
+def test_known_risk_sensitive_optimum_differs():
+    from tradingorchrl.hybrid import Ops,Delta,Donor,Kernel
+    o=Ops(10000,2);ds=[]
+    for i in range(12):
+        event=str(i)
+        # Fundamentals usually yields sufficient evidence, occasionally none.
+        # News always yields two matched claims: worse mean, better tail.
+        d=Delta(0,0,2,1,.01,10.) if i<2 else Delta(3,3,2,0,.01,10.)
+        ds.append(Donor(event,event,event+"-f",o,"fundamentals",d))
+        ds.append(Donor(event,event,event+"-n",o,"news",Delta(2,2,2,0,.01,10.)))
+    e=Environment(Kernel(ds,k=12),Spec(max_workers=1,loss_model="severity_mixture",lam=.5),10000,2)
+    b=benchmarks(e)
+    assert b["rows"]["oracle_rn"]["initial_action_probabilities"]=={"fundamentals":1.}
+    assert b["rows"]["oracle_rs"]["initial_action_probabilities"]=={"news":1.}
+    assert b["oracle_objective_gain_bps"]>0
+    assert b["rows"]["oracle_rs"]["proxy_es_bps"]<b["rows"]["oracle_rn"]["proxy_es_bps"]
+
+def test_legacy_saturated_tail_can_remain_degenerate():
+    from tradingorchrl.hybrid import Ops,Delta,Donor,Kernel
+    o=Ops(10000,2);ds=[]
+    for i in range(12):
+        event=str(i)
+        for role in ("fundamentals","news"):
+            d=Delta(0,0,2,1,.01,10.) if i<2 else Delta(3,3,2,0,.01,10.)
+            ds.append(Donor(event,event,event+role,o,role,d))
+    e=Environment(Kernel(ds,k=12),Spec(max_workers=1,loss_model="legacy",lam=.5),10000,2)
+    b=benchmarks(e)
+    assert b["rows"]["untrained"]["mass_above_var"]==0
+    assert b["rows"]["untrained"]["proxy_var_bps"]==pytest.approx(100.)
+    assert b["oracle_objective_gain_bps"]==pytest.approx(0.)

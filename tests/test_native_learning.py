@@ -25,6 +25,9 @@ def test_train_shared_encoder_and_governed_execution(tmp_path):
     assert all("news" not in d["allowed"] for d in actions)
     assert actions[-1]["observation"]["quoted"]==1
     assert r["capability_counts"]["verify"]==1
+    assert "Remaining task slots:" in r["final"]["reason"]
+    assert any("mean net P&L" in x["comment"] for x in r["final"]["task_findings"])
+    assert any("does not establish financial correctness" in x["comment"] for x in r["final"]["task_findings"])
     assert r["capability_counts"]["fundamentals"]<=2
 
 def test_no_initial_stop_and_masks():
