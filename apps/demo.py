@@ -147,7 +147,7 @@ if page=="Recorded investigations":
             if p.get("learned_artifact_sha256"):
                 artifact=read(Path(root)/"learned_model.json")
                 with st.expander("Recorded learned policy provenance"):
-                    st.json({k:artifact[k] for k in ("spec","provenance","initial_metrics","trained_metrics")},expanded=True)
+                    st.json({k:artifact[k] for k in ("spec","provenance","initial_metrics","trained_metrics","benchmarks") if k in artifact},expanded=True)
         render(r,historical=True)
     except (ValueError,KeyError,OSError,TypeError,StopIteration) as e:
         st.info("Load a completed local archive. "+str(e))
@@ -171,6 +171,10 @@ elif page=="Research terminal":
         deadline=st.number_input("Soft deadline (seconds)",10,600,180,disabled=active)
         allowed=st.multiselect("Permitted capabilities",list(CAPS),default=list(CAPS),format_func=CAPS.get,disabled=active)
         if learned:
+            loss_model=st.selectbox("Operational loss model",["legacy","severity_mixture"],index=1)
+            risk_alpha=st.select_slider("Proxy CVaR confidence",options=[.8,.9,.95,.99],value=.95)
+            latency_price=st.select_slider("Assumed opportunity cost (NAV bps/second)",options=[.02,.1,.2,.5,1.],value=.02)
+            st.caption("Severity mixture is stipulated, mean-preserving and uncalibrated. Inspect the exact benchmark; different optimal policies are not guaranteed.")
             updates=st.slider("Offline policy training updates",1,150,60)
             train_seed=st.number_input("Policy training seed",0,1000000,42)
             if native:transitions=st.text_input("Empirical transition archive","results/dev-observable-transitions")
@@ -213,7 +217,7 @@ elif page=="Research terminal":
             args=[sys.executable,"-m","tradingorchrl.demo.service","--mode","native" if native else "fixture",
                   "--policy",policy,"--profile",profile,"--objective",objective,"--output-dir",str(out),
                   "--exposure-bps",str(exposure),"--risk-aversion",str(lam),"--max-executions",str(slots),"--deadline-seconds",str(deadline),"--allowed",*allowed]
-            if learned:args+=["--training-updates",str(updates),"--training-seed",str(train_seed)]
+            if learned:args+=["--training-updates",str(updates),"--training-seed",str(train_seed),"--loss-model",loss_model,"--risk-alpha",str(risk_alpha),"--latency-bps-per-second",str(latency_price)]
             if learned and native:args+=["--transitions",transitions]
             if native:
                 args+=["--split",split,"--event-id",event,"--model",model,"--input-rate",rate_in,"--output-rate",rate_out,
@@ -335,6 +339,46 @@ elif page=="Risk lab":
 
 else:
     st.header("Learned orchestration policies")
+    with st.expander("Native operational proxy: exact tail-risk benchmark (offline)"):
+        from tradingorchrl.demo.native_learning import Spec,Environment
+        from tradingorchrl.demo.tail_benchmark import benchmarks,train_mixture
+        from tradingorchrl.hybrid import fit_excluding
+        from dataclasses import replace
+        bsource=st.radio("Benchmark transition source",["Empirical archive","Invented fixture"],key="tail_source")
+        bpath=st.text_input("Transition archive", "results/dev-observable-transitions",key="tail_path") if bsource.startswith("Empirical") else None
+        try:
+            bd,bc=scenarios(bpath)
+            be=st.selectbox("Excluded context",sorted(bc),key="tail_context")
+            with st.form("tail_benchmark"):
+                bm=st.radio("Proxy loss model",["legacy","severity_mixture"],index=1)
+                ba=st.select_slider("Confidence",options=[.8,.9,.95,.99],value=.95)
+                bl=st.select_slider("Risk aversion",options=[.1,.5,1.],value=.5)
+                bt=st.select_slider("Assumed opportunity cost (bps/s)",options=[.02,.1,.2,.5,1.],value=.02)
+                learn=st.checkbox("Also train matched RL/RSRL locally",value=False)
+                go=st.form_submit_button("Evaluate exact global CVaR benchmark")
+            if go:
+                from tradingorchrl.demo.native_learning import train
+                from tradingorchrl.demo.tail_benchmark import distribution
+                _,sz,ns=bc[be];spec=Spec(loss_model=bm,alpha=ba,lam=bl,latency_bps_per_second=bt)
+                from tradingorchrl.demo.native_learning import fixture_kernel
+                kernel=fit_excluding(bd,"event",be,12) if bpath else fixture_kernel(sz,ns)
+                env=Environment(kernel,spec,sz,ns)
+                bench=benchmarks(env)
+                if learn:
+                    rn,_=train(Environment(kernel,replace(spec,lam=0.),sz,ns))
+                    rs,_=train(env)
+                    bench["rows"].update(learned_rn=distribution(env,rn),learned_rs=distribution(env,rs))
+                st.session_state["tail_benchmark_result"]=(bsource,bpath,be,dict(spec.__dict__),bench)
+            prev=st.session_state.get("tail_benchmark_result")
+            if prev and prev[:3]==(bsource,bpath,be):
+                _,_,_,submitted_spec,bench=prev
+                st.caption("Last submitted assumptions: "+str(submitted_spec))
+                st.metric("Exact risk-sensitive objective gain (proxy NAV bps)",format(bench["oracle_objective_gain_bps"],".6f"))
+                st.write("Oracle action disagreements: "+str(bench["oracle_action_disagreements"])+"/"+str(bench["reachable_states"]))
+                st.dataframe([dict(policy=k,**{name:v[name] for name in ("mean_cost_bps","mean_proxy_loss_bps","proxy_es_bps","objective_bps","mean_workers","voluntary_stop_probability","mass_above_var")}) for k,v in bench["rows"].items()],hide_index=True)
+                st.caption("All policies evaluated at the same risk weight. Exact oracle globally optimises eta; learned policies need not reach it. Hypothetical proxy, not actual financial loss.")
+                st.download_button("Download exact benchmark",json.dumps(dict(spec=submitted_spec,result=bench),indent=2),file_name="tail-benchmark.json")
+        except (ValueError,OSError,KeyError,TypeError) as e:st.info("Select a valid transition archive or fixture: "+str(e))
     st.info("Original synthetic simulator, not the empirical hybrid or native TradingAgents environment. Train real masked REINFORCE policies here. Immediate stop may outperform both; this is an honest diagnostic, not an alpha claim.")
     with st.form("learned"):
         lam=st.number_input("Evaluation and RSRL risk aversion",0.,2.,.5,.05)

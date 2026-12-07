@@ -169,20 +169,21 @@ def train_mixture(env,*,updates=60,batch_size=128,seed=42):
                   benchmarks=benchmarks(env),
                   note="Model-informed exact global quantile, sampled operational REINFORCE, severity integrated analytically. Hypothetical proxy loss only; no financial efficacy.")
 
-def sweep(kernel,size,sources,spec,*,updates=60,batch_size=128,seed=42,train_policies=False):
+def sweep(kernel,size,sources,spec,*,updates=60,batch_size=128,seed=42,train_policies=False,train_reference=False):
     """Prespecified grid; report all cells, including no separation."""
     from .native_learning import train
     rows=[]
-    for model in MODELS:
+    for latency in (.02,.1,.2,.5,1.):
+      for model in MODELS:
         for alpha in (.80,.90,.95,.99):
             for lam in (.1,.5,1.):
-                c=replace(spec,loss_model=model,alpha=alpha,lam=lam)
+                c=replace(spec,loss_model=model,alpha=alpha,lam=lam,latency_bps_per_second=latency)
                 env=Environment(kernel,c,size,sources)
                 b=benchmarks(env);r=b["rows"]
-                entry=dict(model=model,alpha=alpha,lam=lam,oracle_action_disagreements=b["oracle_action_disagreements"],
+                entry=dict(model=model,alpha=alpha,lam=lam,latency_bps_per_second=latency,oracle_action_disagreements=b["oracle_action_disagreements"],
                            oracle_objective_gain_bps=b["oracle_objective_gain_bps"],
                            oracle_rn=r["oracle_rn"],oracle_rs=r["oracle_rs"],baselines=b)
-                if train_policies:
+                if train_policies or (train_reference and model=="severity_mixture" and alpha==.95 and lam==.5 and latency in (.02,1.)):
                     neutral=Environment(kernel,replace(c,lam=0.),size,sources)
                     rn,_=train(neutral,updates=updates,batch_size=batch_size,seed=seed)
                     rs,a=train(env,updates=updates,batch_size=batch_size,seed=seed)
@@ -200,13 +201,14 @@ def cli():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--transitions",required=True);p.add_argument("--event-id",required=True)
     p.add_argument("--output",required=True);p.add_argument("--train-grid",action="store_true")
+    p.add_argument("--train-reference",action="store_true",help="Train the two disclosed severity scenarios (.02 and 1 bps/s), not the whole grid")
     p.add_argument("--updates",type=int,default=60);p.add_argument("--batch-size",type=int,default=128)
     a=p.parse_args();m,ds,contexts=load(a.transitions)
     _,size,sources=contexts[a.event_id];k=fit_excluding(ds,"event",a.event_id,12)
     c=Spec()
-    rows=sweep(k,size,sources,c,updates=a.updates,batch_size=a.batch_size,train_policies=a.train_grid)
+    rows=sweep(k,size,sources,c,updates=a.updates,batch_size=a.batch_size,train_policies=a.train_grid,train_reference=a.train_reference)
     result=dict(kind="native_proxy_tail_sensitivity_v1",event_id=a.event_id,transitions_sha256=m["transitions_sha256"],
-                spec=asdict(c),severity_atoms=SEVERITIES,training_grid=a.train_grid,rows=rows,
+                spec=asdict(c),severity_atoms=SEVERITIES,training_grid=a.train_grid,training_reference=a.train_reference,rows=rows,
                 note="Prespecified hypothetical stress distribution and exact finite model, target event excluded. Not financial validation.")
     path=Path(a.output);path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists():raise ValueError("refusing to overwrite prior sensitivity result")

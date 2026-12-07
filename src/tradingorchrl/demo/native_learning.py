@@ -110,6 +110,9 @@ def episode(env,policy,scenario_rng,action_rng,gradient=False):
 
 def evaluate(env,policy):
     """Exact finite donor-model population evaluation, not native efficacy."""
+    if env.spec.loss_model!="legacy":
+        from .tail_benchmark import distribution
+        return distribution(env,policy)
     mass=defaultdict(float);actions=defaultdict(float);mc=ml=workers=0.
     def visit(o,w):
         nonlocal mc,ml,workers

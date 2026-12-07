@@ -109,8 +109,22 @@ class LearnedSupervisor:
         # final synthesis model is reused, with only finish/escalate allowed.
         view=deepcopy(v);view["admissible"]["actions"]=["finish","escalate"]
         view["admissible"]["capabilities"]={};view["admissible"]["max_wave_tasks"]=0
+        view["learned_stop_facts"]=dict(analyst_count=o.steps,analyst_horizon=self.environment.spec.max_workers,
+            remaining_task_slots=v["admissible"]["resource_envelope"]["remaining_slots"],
+            allowed_before_stop=list(options),note="Do not confuse analyst horizon with task capacity. Quotation/provenance inspection is not semantic validation. Do not assert financial correctness or recommend trading.")
         raw=self.delegate.propose(view)
         a=json.loads(raw) if isinstance(raw,str) else raw
         if not isinstance(a,dict) or a.get("action") not in ("finish","escalate"):
             return dict(action="escalate",rationale="Final synthesis did not honour the learned stop boundary.")
+        if a["action"]=="finish":
+            a=deepcopy(a)
+            why="Learned STOP selected among supported options." if len(options)>1 else "STOP was the only supported learned action."
+            a["rationale"]=why+" Analyst invocations: "+str(o.steps)+"/"+str(self.environment.spec.max_workers)+". Remaining task slots: "+str(v["admissible"]["resource_envelope"]["remaining_slots"])+". Mechanical deliverables met; financial semantics require human review."
+            for finding in a.get("task_findings",[]):
+                task=next((t for t in v["tasks"] if t["id"]==finding["task_id"]),None)
+                if task and task["capability"]=="stress" and task.get("result"):
+                    rows=task["result"]["results"]
+                    finding["comment"]="Hypothetical unconditioned time-zero scenarios only: "+"; ".join(r["decision"]+": mean net P&L "+format(r["metrics"]["mean_net_pnl_bps"],".4g")+" NAV bps, ES "+format(r["metrics"]["es_bps"],".4g")+" NAV bps" for r in rows)+". Not an estimated outcome or trading recommendation."
+                elif task and task["capability"]=="verify":
+                    finding["comment"]="Targeted provenance inspection completed. This does not establish financial correctness or semantic entailment."
         return a

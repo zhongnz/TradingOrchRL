@@ -129,3 +129,39 @@ mappings. Inspect learned_model.json, the plan fingerprint, and each
 learned_decision's observable state, permitted action probabilities and
 sampled choice. Compare RL/RSRL with identical mandates and seeds; neither
 single-run results nor simulated proxy metrics establish financial benefit.
+
+
+## Tail-risk diagnostic and richer operational proxy (v2)
+
+The original constant shock proxy is preserved as legacy. Under the Apple
+pilot, VaR at 95% saturated at the maximum possible loss, so RL and RSRL
+received identical gradients. A mean-preserving severity mixture is an
+explicit alternative, with (probability, multiplier) (.40,.5), (.40,1),
+(.19,1.9), (.01,3.9). These are hypothetical independent stress weights,
+not market estimates. At a 20% base shock they imply 10%,20%,38%,78% shocks.
+The controller integrates severity exactly in the score-function loss,
+and calibrates the global eta from exact finite-model loss mass each update.
+This is model-informed calibration, not purely model-free RL.
+
+The new oracle enumerates reachable loss support and minimises the global
+Rockafellar-Uryasev objective over eta and finite-horizon policies. Compare
+one-worker stop, fixed two-worker, untrained, neutral oracle and risk oracle
+at the same evaluation risk weight. Report policy disagreements, voluntary
+stop probability, mass at/above VaR and exact ES. A nonzero tail gradient
+does not imply a different optimum or better learned policy. Native
+execution still uses the same independent governance and source encoder.
+
+Run the full 120-cell grid and train the two disclosed severity reference
+settings (no API key required):
+
+    python -m tradingorchrl.demo.tail_benchmark --transitions results/dev-observable-transitions --event-id AAPL-0000320193-25-000055 --train-reference --output results/native-tail-sensitivity.json
+
+Grid: two loss models, alpha .80/.90/.95/.99, lambda .1/.5/1, opportunity
+cost .02/.1/.2/.5/1 NAV bps per worker-second. All cells reported. Optional
+--train-grid trains every cell and is substantially more expensive in CPU.
+These latency prices are illustrative opportunity cost, not actual fund
+expenses or API pricing. UI Learned policies includes an offline exact
+benchmark; Research terminal includes explicit severity/alpha/latency
+settings for learned native runs. CLI defaults remain legacy for
+reproducibility; opt in using --loss-model severity_mixture --risk-alpha
+0.95 --latency-bps-per-second 0.02. Do not present as economic validation.

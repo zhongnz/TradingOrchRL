@@ -31,7 +31,8 @@ class MalformedFixture(OfflineBackend):
 
 def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixture",terms=None,
             confirmed=False,allow_assumed=False,financial=None,inject_failure=False,
-            transitions=None,training_updates=60,training_batch_size=128,training_seed=42):
+            transitions=None,training_updates=60,training_batch_size=128,training_seed=42,
+            loss_model="legacy",risk_alpha=.95,latency_bps_per_second=.02):
     if policy not in ("adaptive","fixed","rl","rsrl") or mode not in ("fixture","native"):
         raise ValueError("unsupported demo policy/backend")
     if profile not in ("general",*CASES):
@@ -57,7 +58,8 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
         max_workers=min(2,mandate.max_executions-reserved,mandate.max_tasks-reserved)
         if max_workers<1:raise ValueError("insufficient slots for learned acquisitions and mandatory deliverables")
         spec=Spec(exposure_bps=mandate.exposure_bps,lam=mandate.risk_aversion if policy=="rsrl" else 0.,
-                  max_workers=max_workers,allowed=roles,worker_budget_usd=float(terms.budget_usd) if terms else 2.,
+                  max_workers=max_workers,allowed=roles,loss_model=loss_model,alpha=risk_alpha,
+                  latency_bps_per_second=latency_bps_per_second,worker_budget_usd=float(terms.budget_usd) if terms else 2.,
                   worker_deadline_seconds=mandate.deadline_seconds).validate()
         if policy=="rsrl" and spec.lam<=0:raise ValueError("RSRL requires positive risk aversion")
         environment,trained,artifact=prepare(event,spec,transitions=transitions,fixture=mode=="fixture",
@@ -114,6 +116,9 @@ def cli():
     p.add_argument("--profile",choices=("general",*CASES),default="position_risk")
     p.add_argument("--allowed",nargs="+",choices=tuple(CAPABILITIES),default=list(CAPABILITIES))
     p.add_argument("--objective");p.add_argument("--output-dir",required=True)
+    p.add_argument("--loss-model",choices=("legacy","severity_mixture"),default="legacy")
+    p.add_argument("--risk-alpha",type=float,default=.95)
+    p.add_argument("--latency-bps-per-second",type=float,default=.02)
     p.add_argument("--transitions");p.add_argument("--training-updates",type=int,default=60)
     p.add_argument("--training-batch-size",type=int,default=128);p.add_argument("--training-seed",type=int,default=42)
     p.add_argument("--split");p.add_argument("--event-id");p.add_argument("--financial-mappings")
@@ -146,7 +151,8 @@ def cli():
     r=execute(event,mandate,a.output_dir,profile=a.profile,policy=a.policy,mode=a.mode,terms=terms,
               confirmed=a.execute_paid,allow_assumed=a.allow_assumed_availability,financial=financial,
               inject_failure=a.inject_failure,transitions=a.transitions,training_updates=a.training_updates,
-              training_batch_size=a.training_batch_size,training_seed=a.training_seed)
+              training_batch_size=a.training_batch_size,training_seed=a.training_seed,
+              loss_model=a.loss_model,risk_alpha=a.risk_alpha,latency_bps_per_second=a.latency_bps_per_second)
     print(json.dumps(dict(status=r["status"],output_dir=a.output_dir),indent=2))
 
 if __name__=="__main__":
