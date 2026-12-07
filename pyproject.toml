@@ -38,6 +38,7 @@ tradingorchrl-observations = "tradingorchrl.empirical_state:cli"
 tradingorchrl-hybrid = "tradingorchrl.hybrid:cli"
 tradingorchrl-orchestrate = "tradingorchrl.orchestrator:cli"
 tradingorchrl-orchestration-acceptance = "tradingorchrl.orchestration_acceptance:cli"
+tradingorchrl-orchestration-replay = "tradingorchrl.orchestration_replay:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

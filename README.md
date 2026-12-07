@@ -1,3 +1,9 @@
+## Resource-aware completion (v0.4.2)
+
+Opt-in `--policy resource`: structured supervisor schema, resource envelope,
+automatic provenance checks, typed synthesis references, partial evidence
+and offline archived compiler replay. See [protocol](docs/22_resource_aware_completion.md).
+
 ## Reliable planning experiment (v0.4.1)
 
 Opt-in plan-level supervisor with bounded waves, admissible capability view,
