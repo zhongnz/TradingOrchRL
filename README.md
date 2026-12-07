@@ -2,7 +2,14 @@
 
 **Risk-sensitive allocation of intelligence in agentic financial systems.**
 
-A simulation-first research platform for comparing fixed, heuristic, bandit, Bayesian and learned supervisory policies under a common financial objective. Inspired by [TradingAgents](https://github.com/TauricResearch/TradingAgents) (Apache-2.0 upstream); no upstream code copied or real LLM workers wired in this version. No live trading or brokerage connectivity.
+A simulation-first research platform for comparing fixed, heuristic, bandit, Bayesian and learned supervisory policies under a common financial objective. Integrates pinned native [TradingAgents](https://github.com/TauricResearch/TradingAgents) workers through frozen evidence; no upstream code copied. No live trading or brokerage connectivity.
+
+## Decision Workbench (research demonstration)
+
+Local dashboard and CLI connect fixed and adaptive heuristic supervisors to frozen-evidence native analysts, with intact archive replay and hypothetical human-assessed scenario VOI. Fixture mode works without an API key. Not empirically trained RL or a trading system. See [setup and limitations](docs/14_decision_workbench.md).
+
+    pip install -e ".[test,gym,workbench]"
+    streamlit run apps/decision_workbench.py --server.address 127.0.0.1
 
 ## Quick start
 
@@ -39,7 +46,7 @@ The primary objective is E[C + D] + lambda ES_alpha(L_down). Delay is represente
 
 Implemented: finite synthetic simulator, Gymnasium adapter, empirical ES, exact fixed-threshold DP and support search, myopic policies, simple contextual macro-bandit, masked trajectory REINFORCE, synthetic model fitting, reproducible CLI, optional corrupted-news stress test and test suite.
 
-Not yet implemented: pinned real TradingAgents adapter, real historical calibration, evidence-level claim registry, correlated-error model, full PPO training, robust/dynamic risk, preregistered statistical inference and real-event transfer. The current synthetic model is deliberately small and is an implementation benchmark, not a validated financial simulator.
+Since the synthetic implementation, native analysts, historical SEC snapshots, governance controls, branching experiments and hypothetical correlated observations have been added. Empirical transition calibration, integrated learned control, full PPO, robust/dynamic risk and held-out financial evaluation remain outstanding. The current synthetic model is deliberately small and is an implementation benchmark, not a validated financial simulator.
 
 No licence for new project code has been selected; upstream licence is not a licence grant for this repository.
 
