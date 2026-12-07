@@ -4,6 +4,17 @@
 
 A simulation-first research platform for comparing fixed, heuristic, bandit, Bayesian and learned supervisory policies under a common financial objective. Integrates pinned native [TradingAgents](https://github.com/TauricResearch/TradingAgents) workers through frozen evidence; no upstream code copied. No live trading or brokerage connectivity.
 
+## Agentic Assurance Workbench (v0.2 demonstration)
+
+The local assurance dashboard adds an observable claim registry, targeted
+frozen-source verification, fixed/adaptive paths, explicit budgeted native
+execution and a separate hypothetical scenario-risk panel. No live trading,
+semantic truth labels or empirically trained supervisor. See
+[setup and limitations](docs/15_assurance_workbench.md).
+
+    pip install -e ".[test,gym,workbench]"
+    streamlit run apps/assurance_workbench.py --server.address 127.0.0.1
+
 ## Decision Workbench (research demonstration)
 
 Local dashboard and CLI connect fixed and adaptive heuristic supervisors to frozen-evidence native analysts, with intact archive replay and hypothetical human-assessed scenario VOI. Fixture mode works without an API key. Not empirically trained RL or a trading system. See [setup and limitations](docs/14_decision_workbench.md).

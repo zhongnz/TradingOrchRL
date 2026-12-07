@@ -1,10 +1,7 @@
 """Adaptive assurance demonstrator; independent mechanical verification, never truth labels."""
-from collections import Counter
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-import math
 import os
-from pathlib import Path
 import re
 import time
 
@@ -108,7 +105,7 @@ class TargetedVerifier:
             for o in claim["occurrences"]:
                 for c in o["citations"]:
                     sid=c["source_id"];q=c["quote"]
-                    source=self.sources.get(sid)
+                    source=self.sources.get(sid) if isinstance(sid,str) else None
                     locations=[]
                     # Locate elsewhere within the authorised snapshot, never live web.
                     for s in self.event.sources:
