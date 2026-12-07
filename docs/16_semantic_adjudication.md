@@ -52,3 +52,14 @@ limit. Do not run the full population before validating the audit. Full labels
 are structurally compatible with branching score, but all results remain
 provisional unless independently verified. No policy fitting or market returns
 are produced by this phase.
+
+## Label-free transition export
+
+    tradingorchrl-observations --split results/earnings-sealed/development --runs results/branch-expanded --output-dir results/dev-observable-transitions --allow-assumed-availability
+
+Produces one observed state/action/next-state record per analyst invocation,
+using validated checkpoint histories. Claim counts group exact text only.
+No evaluator reference or label file is read. Event and branch identifiers
+are metadata, not features. Do not train on them or split repeated reports
+randomly across train/test. Recorded path end is a design boundary, not a
+learned stopping decision. No economic rewards or fitted transition model.

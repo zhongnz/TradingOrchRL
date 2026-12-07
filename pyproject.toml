@@ -33,6 +33,7 @@ tradingorchrl-branching = "tradingorchrl.branching:cli"
 tradingorchrl-market-import = "tradingorchrl.market_import:cli"
 tradingorchrl-workbench = "tradingorchrl.workbench:cli"
 tradingorchrl-adjudicate = "tradingorchrl.adjudication:cli"
+tradingorchrl-observations = "tradingorchrl.empirical_state:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
