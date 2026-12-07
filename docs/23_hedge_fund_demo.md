@@ -46,7 +46,12 @@ or data needed for the synthetic fixture and fixture risk laboratory.
   archive with target event excluded. Economic signal accuracies, returns
   and probabilities are assumptions. DP optimises fixed eta, not global
   CVaR. Report both fixed-eta objective and separately computed ES. No
-  native learned-policy transfer; no trained RL exposed in this increment.
+  native learned-policy transfer.
+- Learned policies: train actual masked REINFORCE and CVaR-sensitive
+  REINFORCE in the original synthetic simulator; exact population evaluation
+  against untrained, fixed, heuristic and immediate-stop baselines. Inspect
+  root probabilities and a sampled trajectory. This is separate from the
+  empirical hybrid model; negative outcomes remain visible.
 
 ## Offline rehearsal
 
@@ -78,7 +83,6 @@ settings should be disabled before the meeting.
 
 ## Follow-up
 
-Actual learned-policy demonstration on a controlled simulation, matched
-native comparison runs, broader semantic review, and meeting rehearsal
+Matched native comparison runs, broader semantic review, and meeting rehearsal
 remain separate tasks. A single working trace is not financial validation.
 No paid API calls are required to exercise this increment offline.

@@ -11,6 +11,7 @@ import streamlit as st
 
 from tradingorchrl.demo.replay import load_case,load_single,compare_archives,steps,read
 from tradingorchrl.demo.risk_lab import scenarios,recompute
+from tradingorchrl.demo.learned_lab import train as train_policies
 from tradingorchrl.hybrid import Scenario
 from tradingorchrl.orchestration_acceptance import CASES
 
@@ -68,7 +69,13 @@ def render(r,*,historical=False,details=True):
     if r.get("resource_envelope"):
         with st.expander("Resource envelope"):
             st.json(r["resource_envelope"])
-    if not details:return
+    if not details:
+        if proposals:
+            latest=proposals[-1]
+            st.caption("Latest policy decision: "+latest["status"])
+            if latest.get("action",{}).get("rationale"):st.text(latest["action"]["rationale"])
+            if latest.get("error"):st.warning(latest["error"])
+        return
     findings,trace,evidence=st.tabs(["Assessment","Decision log","Evidence"])
     with findings:
         st.info("Mechanical completion is not financial correctness. All interpretations require human review.")
@@ -119,7 +126,7 @@ def render(r,*,historical=False,details=True):
     st.download_button("Download complete trace",json.dumps(r,indent=2,allow_nan=False),
                        file_name="orchestration.json",mime="application/json")
 
-page=st.sidebar.radio("Workspace",["Recorded investigations","Research terminal","Policy arena","Risk lab"])
+page=st.sidebar.radio("Workspace",["Recorded investigations","Research terminal","Policy arena","Risk lab","Learned policies"])
 st.sidebar.caption("Local execution · no external tracing enabled by this application")
 
 if page=="Recorded investigations":
@@ -153,6 +160,7 @@ elif page=="Research terminal":
         lam=st.slider("Risk aversion mandate input (not a learned native policy)",0.,2.,.5,.05,disabled=active)
         slots=st.number_input("Maximum task executions",1,10,5,disabled=active)
         deadline=st.number_input("Soft deadline (seconds)",10,600,180,disabled=active)
+        allowed=st.multiselect("Permitted capabilities",list(CAPS),default=list(CAPS),format_func=CAPS.get,disabled=active)
         if native:
             split=st.text_input("Sealed development split","results/earnings-sealed/development")
             event=st.text_input("Exact frozen event ID","AAPL-0000320193-25-000055")
@@ -172,6 +180,7 @@ elif page=="Research terminal":
         start=st.form_submit_button("Launch investigation",disabled=active)
     if start and not active:
         try:
+            if not allowed:raise ValueError("Select at least one permitted capability.")
             if native:
                 if not (consent and assumed and os.environ.get("OPENAI_API_KEY")):
                     raise ValueError("Explicit consent, availability convention and local API key required.")
@@ -188,7 +197,7 @@ elif page=="Research terminal":
             out.parent.mkdir(parents=True,exist_ok=True)
             args=[sys.executable,"-m","tradingorchrl.demo.service","--mode","native" if native else "fixture",
                   "--policy",policy,"--profile",profile,"--objective",objective,"--output-dir",str(out),
-                  "--exposure-bps",str(exposure),"--risk-aversion",str(lam),"--max-executions",str(slots),"--deadline-seconds",str(deadline)]
+                  "--exposure-bps",str(exposure),"--risk-aversion",str(lam),"--max-executions",str(slots),"--deadline-seconds",str(deadline),"--allowed",*allowed]
             if native:
                 args+=["--split",split,"--event-id",event,"--model",model,"--input-rate",rate_in,"--output-rate",rate_out,
                        "--input-token-ceiling",str(input_cap),"--output-token-cap",str(output_cap),"--max-calls",str(calls),"--budget-usd",dollars,
@@ -197,11 +206,11 @@ elif page=="Research terminal":
             elif inject:args+=["--inject-failure"]
             # No shell; no API key in argv, logs or Streamlit session state.
             proc=subprocess.Popen(args,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            st.session_state["demo_proc"]=proc;st.session_state["demo_path"]=str(out)
+            st.session_state["demo_proc"]=proc;st.session_state["demo_path"]=str(out);st.session_state["demo_exit_seen"]=False
             st.rerun()
         except (ValueError,OSError,TypeError,KeyError) as e:st.error(str(e))
     if "demo_path" in st.session_state:
-        @st.fragment(run_every="1s")
+        @st.fragment(run_every="1s" if active else None)
         def progress():
             root=Path(st.session_state["demo_path"]);p=st.session_state["demo_proc"]
             st.caption("Run directory: "+str(root))
@@ -213,7 +222,10 @@ elif page=="Research terminal":
                 render(r,details=rc is not None)
             except (OSError,KeyError,ValueError):st.caption("No readable investigation snapshot yet.")
             if rc is not None:
-                st.caption("Execution process exited with code "+str(rc)+". Refresh page to enable a new run.")
+                st.caption("Execution process exited with code "+str(rc)+".")
+                if not st.session_state.get("demo_exit_seen"):
+                    st.session_state["demo_exit_seen"]=True
+                    st.rerun()
         progress()
 
 elif page=="Policy arena":
@@ -248,7 +260,7 @@ elif page=="Policy arena":
                 st.caption("Matched inputs and common gates/synthesis. Single stochastic run per policy; no adjudicated quality or economic performance.")
             except (ValueError,OSError,KeyError,TypeError) as e:st.error(str(e))
 
-else:
+elif page=="Risk lab":
     st.header("Risk laboratory")
     st.info("Hypothetical financial consequences. This recomputes policies in the finite hybrid model; it is not a market forecast, native RL or globally optimised CVaR.")
     source=st.radio("Operational transitions",["Invented fixture","Recorded empirical transitions"])
@@ -289,3 +301,33 @@ else:
             with st.expander("Submitted scenario and expected action counts"):st.json(r,expanded=False)
             st.download_button("Download scenario results",json.dumps(r,indent=2),file_name="risk-lab.json")
     except (ValueError,OSError,KeyError,TypeError) as e:st.error("Unable to evaluate scenario: "+str(e))
+
+
+else:
+    st.header("Learned orchestration policies")
+    st.info("Original synthetic simulator, not the empirical hybrid or native TradingAgents environment. Train real masked REINFORCE policies here. Immediate stop may outperform both; this is an honest diagnostic, not an alpha claim.")
+    with st.form("learned"):
+        lam=st.number_input("Evaluation and RSRL risk aversion",0.,2.,.5,.05)
+        updates=st.slider("Gradient updates",1,100,30)
+        batch=st.selectbox("Training batch size",[64,128,256],index=1)
+        seed=st.number_input("Training seed",0,1000000,42)
+        submitted=st.form_submit_button("Train and evaluate RL and RSRL (offline)")
+    if submitted:
+        with st.spinner("Training two local masked policies; no API calls"):
+            st.session_state["learned_result"]=train_policies(lam=lam,updates=updates,batch_size=batch,seed=seed)
+    if "learned_result" in st.session_state:
+        import pandas as pd
+        r=st.session_state["learned_result"]
+        st.caption("Last submitted training settings: "+str(r["scenario"]["updates"])+" updates · batch "+str(r["scenario"]["batch_size"])+" · λ "+str(r["scenario"]["lam"]))
+        st.dataframe([{k:x[k] for k in ("policy","mean_cost_bps","mean_regret_bps","es_bps","objective_bps","mean_elapsed")} for x in r["rows"]],hide_index=True,use_container_width=True)
+        chart=pd.DataFrame(r["rows"]).set_index("policy")
+        st.bar_chart(chart[["mean_regret_bps","es_bps"]])
+        st.caption("Exact synthetic population outcomes, all policies evaluated at the same λ. Extra independent quantile-calibration trajectories for RSRL; training interaction counts are not matched.")
+        probs=pd.DataFrame(r["initial_probabilities"])
+        context=st.selectbox("Inspect initial action probabilities",sorted({(x["exposure_bps"],x["half_life"],x["reliability"]) for x in r["initial_probabilities"]}),format_func=lambda c:f"{c[0]} NAV bps · half-life {c[1]} · reliability {c[2]}")
+        subset=probs[(probs.exposure_bps==context[0]) & (probs.half_life==context[1]) & (probs.reliability==context[2])].set_index("policy")
+        st.bar_chart(subset.drop(columns=["exposure_bps","half_life","reliability"]).fillna(0).T)
+        choice=st.selectbox("Inspect one sampled trajectory",list(r["trajectories"]))
+        st.json(r["trajectories"][choice],expanded=False)
+        st.caption("This sample is illustrative, not a performance estimate. Full population metrics above include all supported paths.")
+        st.download_button("Download trained weights, metrics and traces",json.dumps(r,indent=2),file_name="learned-lab.json")

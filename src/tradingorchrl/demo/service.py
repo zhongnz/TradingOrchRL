@@ -9,7 +9,7 @@ from ..assurance_workbench import PaidTerms
 from ..branching import load_development
 from ..budget import Budget,atomic_json
 from ..financial_capability import load_financial
-from ..orchestrator import Mandate,NativeBackend,OfflineBackend
+from ..orchestrator import Mandate,NativeBackend,OfflineBackend,CAPABILITIES
 from ..orchestration_acceptance import CASES
 from ..pilot_run import fingerprint,locked_run
 from ..plan_runtime import run_plan
@@ -85,6 +85,7 @@ def cli():
     p.add_argument("--mode",choices=("fixture","native"),default="fixture")
     p.add_argument("--policy",choices=("adaptive","fixed"),default="adaptive")
     p.add_argument("--profile",choices=("general",*CASES),default="position_risk")
+    p.add_argument("--allowed",nargs="+",choices=tuple(CAPABILITIES),default=list(CAPABILITIES))
     p.add_argument("--objective");p.add_argument("--output-dir",required=True)
     p.add_argument("--split");p.add_argument("--event-id");p.add_argument("--financial-mappings")
     p.add_argument("--allow-assumed-availability",action="store_true")
@@ -112,7 +113,7 @@ def cli():
         event=fixture()
     objective=a.objective or CASES.get(a.profile,"Inspect evidence and identify uncertainties.")
     mandate=Mandate(objective,a.exposure_bps,a.risk_aversion,max_executions=a.max_executions,
-                    max_decisions=12,deadline_seconds=a.deadline_seconds).validate()
+                    max_decisions=12,deadline_seconds=a.deadline_seconds,allowed=tuple(a.allowed)).validate()
     r=execute(event,mandate,a.output_dir,profile=a.profile,policy=a.policy,mode=a.mode,terms=terms,
               confirmed=a.execute_paid,allow_assumed=a.allow_assumed_availability,financial=financial,
               inject_failure=a.inject_failure)

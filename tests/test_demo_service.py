@@ -13,7 +13,7 @@ def test_single_fixture_and_replay(tmp_path):
     assert r["status"]=="finished_review_required"
     assert r["capability_counts"]["stress"]==1 and r["capability_counts"]["verify"]==1
     p,replayed=load_single(tmp_path/"demo")
-    assert p["mode"]=="fixture" and replayed==r and steps(r)
+    assert p["mode"]=="fixture" and replayed==json.loads(json.dumps(r)) and steps(r)
     with pytest.raises((ValueError,FileExistsError)):
         execute(fixture(),Mandate("Risk review"),tmp_path/"demo")
 
