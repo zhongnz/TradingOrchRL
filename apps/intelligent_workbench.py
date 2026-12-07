@@ -40,6 +40,7 @@ with st.sidebar:
     if mode.startswith("LLM"):
         split=st.text_input("Sealed development split","results/earnings-sealed/development")
         assumed=st.checkbox("Accept assumed historical availability convention")
+        mapping_path=st.text_input("Optional authorised source-layout mapping JSON",value="")
 
 def render(r):
     st.subheader("Last submitted investigation")
@@ -98,6 +99,9 @@ def render(r):
             for f in r["final"].get("findings",[]):
                 st.text(f["claim"])
                 st.text(f["comment"])
+            for f in r["final"].get("task_findings",[]):
+                st.caption("Task "+f["task_id"]+" · result "+f["result_sha256"][:12])
+                st.text(f["comment"])
             for u in r["final"].get("uncertainties",[]):
                 st.text("Uncertainty: "+u)
             st.text(r["final"].get("reason",""))
@@ -139,11 +143,15 @@ try:
                 if not confirmed or not os.environ.get("OPENAI_API_KEY"):
                     raise ValueError("Explicit confirmation and local OPENAI_API_KEY required")
                 terms=PaidTerms(model,int(cap),int(outcap),ir,orr,int(calls),dollars).validate()
+            financial=None
+            if paid and mapping_path.strip():
+                from tradingorchrl.financial_capability import load_financial
+                financial=load_financial(event,split,mapping_path)
             path=Path("results")/"intelligent-orchestration"/uuid4().hex
             st.session_state.pop("orchestration_result",None)
             st.session_state["orchestration_path"]=str(path)
             with st.spinner("Executing authorised investigation"):
-                r=launch(event,mandate,path,paid=paid,confirmed=confirmed if paid else False,terms=terms,allow_assumed=paid,runtime=runtime)
+                r=launch(event,mandate,path,paid=paid,confirmed=confirmed if paid else False,terms=terms,allow_assumed=paid,runtime=runtime,financial=financial)
             st.session_state["orchestration_result"]=r
         except Exception:
             st.error("Run rejected or failed. Check mandate, local API settings and any saved run directory. No automatic retry.")

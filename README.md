@@ -1,3 +1,9 @@
+## Financial intelligence foundation (v0.4)
+
+Three-mandate native acceptance suite (dry-run first), mapped primary
+financial calculations and bounded LangGraph read-only task batches.
+See [setup and experimental protocol](docs/20_financial_intelligence.md).
+
 ## LangGraph execution backend
 
 Optional local graph runtime, shared independent gate and capabilities,

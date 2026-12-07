@@ -37,6 +37,7 @@ tradingorchrl-adjudicate = "tradingorchrl.adjudication:cli"
 tradingorchrl-observations = "tradingorchrl.empirical_state:cli"
 tradingorchrl-hybrid = "tradingorchrl.hybrid:cli"
 tradingorchrl-orchestrate = "tradingorchrl.orchestrator:cli"
+tradingorchrl-orchestration-acceptance = "tradingorchrl.orchestration_acceptance:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
