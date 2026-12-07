@@ -166,7 +166,7 @@ def fixture_kernel(size,sources):
                 ds.append(Donor(e,e,e+role+next_role,first,next_role,Delta(1,1,0,0,.01,10.+i)))
     return Kernel(ds,k=12)
 
-def prepare(event,spec,*,transitions=None,fixture=False,updates=60,batch_size=128,seed=42):
+def environment_for(event,spec,*,transitions=None,fixture=False):
     size=sum(len(s.text) for s in event.sources);sources=len(event.sources)
     if fixture:
         if transitions is not None:raise ValueError("fixture cannot use empirical transitions")
@@ -181,6 +181,11 @@ def prepare(event,spec,*,transitions=None,fixture=False,updates=60,batch_size=12
                         excluded_event=event.event_id,donor_count=sum(d.event!=event.event_id for d in ds))
     env=Environment(k,spec,size,sources)
     if env.actions(env.initial)==("stop",):raise ValueError("no supported initial analyst action in donor model")
-    policy,artifact=train(env,updates=updates,batch_size=batch_size,seed=seed)
+    return env,provenance
+
+def prepare(event,spec,*,transitions=None,fixture=False,updates=60,batch_size=128,seed=42,method="sampled"):
+    env,provenance=environment_for(event,spec,transitions=transitions,fixture=fixture)
+    from .convergence import optimise
+    policy,artifact=optimise(env,method,updates=updates,batch_size=batch_size,seed=seed)
     artifact.update(provenance=provenance,event_sha256=fingerprint(event.to_dict()))
     return env,policy,artifact
