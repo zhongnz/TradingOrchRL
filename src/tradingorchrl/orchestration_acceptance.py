@@ -43,9 +43,10 @@ class CaseBudget:
 def plan(event,terms,*,financial=None,seed=42,case_calls=24,exposure_bps=500.,risk_aversion=.5,
          max_decisions=18,max_executions=5,deadline_seconds=600.,allow_assumed=False,policy="action"):
     event.validate(allow_assumed);terms.validate()
-    if policy not in ("action","plan"):
+    if policy not in ("action","plan","resource"):
         raise ValueError("unknown orchestration policy")
     from .plan_runtime import PROMPT as PLAN_PROMPT
+    from .resource_runtime import PROMPT_RESOURCE,RESPONSE_FORMAT
     if type(case_calls) is not int or not 1<=case_calls<=terms.max_calls:
         raise ValueError("case call cap must be positive and within shared limit")
     if type(seed) is not int:
@@ -59,7 +60,8 @@ def plan(event,terms,*,financial=None,seed=42,case_calls=24,exposure_bps=500.,ri
     return dict(kind=VERSION,event_id=event.event_id,event_sha256=fingerprint(event.to_dict()),
         model_terms=asdict(terms),case_call_cap=case_calls,order_seed=seed,cases=cases,
         allow_assumed=allow_assumed,financial_sha256=fingerprint(financial) if financial is not None else None,
-        prompt_sha256=fingerprint(PLAN_PROMPT if policy=="plan" else SYSTEM),upstream_commit=UPSTREAM_COMMIT,runtime="langgraph",policy=policy,
+        prompt_sha256=fingerprint(PROMPT_RESOURCE if policy=="resource" else PLAN_PROMPT if policy=="plan" else SYSTEM),
+        response_schema_sha256=fingerprint(RESPONSE_FORMAT) if policy=="resource" else None,upstream_commit=UPSTREAM_COMMIT,runtime="langgraph",policy=policy,
         first_reservation_usd=str(terms.reservation()),
         effective_call_ceiling=min(terms.max_calls,case_calls*len(cases)))
 
@@ -71,7 +73,7 @@ def describe(r):
         tasks_failed=sum(t["status"]=="failed" for t in r["tasks"]),
         proposals=len(proposals),rejected=sum(t["status"]=="rejected" for t in proposals),
         scheduler_actions=len(r["trace"]) if "plans" in r else None,
-        quality=r.get("quality"),
+        quality=r.get("quality"),partial_present=r.get("partial_assessment") is not None,
         revisions=sum(t["revision"] for t in r["tasks"]),
         batches=sum(bool(t.get("batch_task_ids")) for t in r["trace"]),
         distinct_claims=r["registry"]["metrics"]["distinct_text_claims"],
@@ -107,15 +109,17 @@ def execute(event,terms,out,*,confirmed=False,financial=None,supervisor_factory=
             scoped=CaseBudget(ledger,case_id,p["case_call_cap"])
             try:
                 from .plan_runtime import PlanSupervisor,run_plan
-                supervisor_cls=PlanSupervisor if p["policy"]=="plan" else LLMSupervisor
+                from .resource_runtime import ResourceRuntime,ResourceSupervisor,RESPONSE_FORMAT
+                supervisor_cls={"resource":ResourceSupervisor,"plan":PlanSupervisor,"action":LLMSupervisor}[p["policy"]]
                 supervisor=supervisor_factory(scoped) if supervisor_factory else supervisor_cls(
-                    llm.bind(response_format={"type":"json_object"}),scoped,terms.model)
+                    llm.bind(response_format=RESPONSE_FORMAT if p["policy"]=="resource" else {"type":"json_object"}),scoped,terms.model)
                 backend=backend_factory(scoped) if backend_factory else NativeBackend(NativeAnalyst(llm,terms.model,
                     max_rounds=terms.max_rounds,allow_assumed=p["allow_assumed"],budget=scoped))
                 common=dict(allow_assumed=p["allow_assumed"],budget=scoped,checkpoint_path=dest/"graph-checkpoints.sqlite",
                     financial=financial,persist=lambda state:atomic_json(dest/"orchestration.json",state))
                 args=(event,Mandate(**case["mandate"]),supervisor,backend)
-                r=run_plan(*args,profile=case_id,**common) if p["policy"]=="plan" else run(*args,runtime="langgraph",**common)
+                r=(run_plan(*args,profile=case_id,runtime_cls=ResourceRuntime,**common) if p["policy"]=="resource" else
+                   run_plan(*args,profile=case_id,**common) if p["policy"]=="plan" else run(*args,runtime="langgraph",**common))
                 results.append(dict(case_id=case_id,**describe(r),trace_sha256=fingerprint(r["trace"]),plan_trace_sha256=fingerprint(r["plans"]) if "plans" in r else None))
                 atomic_json(root/"summary.json",summary())
             except Exception:
@@ -129,7 +133,7 @@ def cli():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("split","event-id","model","input-usd-per-million","output-usd-per-million","budget-usd","output-dir"):
         p.add_argument("--"+k,required=True)
-    p.add_argument("--policy",choices=("action","plan"),default="action")
+    p.add_argument("--policy",choices=("action","plan","resource"),default="action")
     p.add_argument("--financial-mappings");p.add_argument("--allow-assumed-availability",action="store_true")
     p.add_argument("--input-token-ceiling",type=int,required=True);p.add_argument("--output-token-cap",type=int,default=4000)
     p.add_argument("--max-calls",type=int,required=True);p.add_argument("--case-calls",type=int,default=24)

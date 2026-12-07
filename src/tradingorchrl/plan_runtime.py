@@ -274,13 +274,13 @@ class PlanRuntime(Runtime):
         t=ready[0]
         return self.internal(s,dict(action="execute",task_id=t["id"],rationale="Automatically execute authorised ready task."))
 
-def run_plan(event,mandate,supervisor,backend,*,checkpoint_path,profile="general",**kwargs):
+def run_plan(event,mandate,supervisor,backend,*,checkpoint_path,profile="general",runtime_cls=PlanRuntime,**kwargs):
     from langgraph.graph import StateGraph,START,END
     from langgraph.checkpoint.sqlite import SqliteSaver
     from typing import TypedDict
     class State(TypedDict):
         investigation:dict
-    rt=PlanRuntime(event,mandate,supervisor,backend,profile=profile,**kwargs)
+    rt=runtime_cls(event,mandate,supervisor,backend,profile=profile,**kwargs)
     path=Path(checkpoint_path)
     if path.exists():
         raise ValueError("existing graph checkpoint forbidden")
