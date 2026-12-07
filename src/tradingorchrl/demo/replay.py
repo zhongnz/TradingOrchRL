@@ -33,6 +33,10 @@ def load_single(root):
     root=Path(root);p=read(root/"run_plan.json");s=read(root/"summary.json");r=read(root/"orchestration.json")
     if p["kind"]!="demo_single_investigation_v1" or s["plan_sha256"]!=fingerprint(p) or s["result_sha256"]!=fingerprint(r):
         raise ValueError("single-run fingerprint mismatch")
+    if p.get("learned_artifact_sha256"):
+        artifact=read(root/"learned_model.json")
+        if fingerprint(artifact)!=p["learned_artifact_sha256"] or r.get("learned_artifact_sha256")!=p["learned_artifact_sha256"]:
+            raise ValueError("learned policy artifact fingerprint mismatch")
     return p,r
 
 def compare_archives(roots,case):

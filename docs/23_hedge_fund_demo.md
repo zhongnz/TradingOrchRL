@@ -86,3 +86,46 @@ settings should be disabled before the meeting.
 Matched native comparison runs, broader semantic review, and meeting rehearsal
 remain separate tasks. A single working trace is not financial validation.
 No paid API calls are required to exercise this increment offline.
+
+
+## Restricted learned native controller
+
+The Research Terminal now offers RL and RSRL in fixture and native modes.
+The controller trains locally on the existing joint operational donor model
+using the exact same empirical_state.encode / hybrid.Ops representation
+for native observations. Target-event donor exclusion; not independent
+financial policy validation. Max two analyst invocations. In native mode
+the workers receive the pinned variant-C prompt and raw prior reports used
+for the historical donor protocol; the user mandate is used in final
+synthesis, not to change the learned worker prompt. Summary and position
+risk only. No financial mapping for these policies. Position risk requires
+deterministic stress and automatic assurance outside the learned action set.
+Runtime independently compiles each candidate acquisition, masks unsupported
+actions, and fails closed on missing resource observations. STOP means
+finish only if completion gates permit, otherwise escalate for review.
+Only the final synthesis uses the supervisor LLM, and it cannot acquire
+more information. No trade or recommendation.
+
+Training objective (NAV bps): E[C + L_proxy] + lambda ES_alpha(L_proxy).
+C combines reported API cost converted at stipulated NAV and explicit
+latency price. L_proxy = exposure * assumed shock * (1 - sufficiency);
+sufficiency = min(1, matched distinct claims / 3) * served source fraction.
+This bounded mechanical proxy is NOT financial accuracy, materiality,
+portfolio risk or realised P&L. It may incentivise unnecessary claims;
+independent semantic/economic labels are required for a research conclusion.
+The model uses independent quantile and gradient batches, global sampled
+eta and exact finite donor-model evaluation. Worker budget/time masks
+are finite-support model assumptions, stricter runtime gates still apply.
+No guarantee of improvement, native generalisation or provider billing.
+
+Offline first, fresh directory:
+
+    python -m tradingorchrl.demo.service --mode fixture --profile position_risk --policy rsrl --max-executions 4 --training-updates 20 --output-dir results/demo-learned-fixture
+
+Then run native only after explicit consent, selecting RL/RSRL in UI
+and the local results/dev-observable-transitions directory. Same public
+event, model and rates as the earlier acceptance run. Do not set financial
+mappings. Inspect learned_model.json, the plan fingerprint, and each
+learned_decision's observable state, permitted action probabilities and
+sampled choice. Compare RL/RSRL with identical mandates and seeds; neither
+single-run results nor simulated proxy metrics establish financial benefit.

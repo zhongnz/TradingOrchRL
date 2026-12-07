@@ -17,6 +17,8 @@ from ..resource_runtime import ResourceRuntime,ResourceSupervisor,PROMPT_RESOURC
 from ..tradingagents_adapter import NativeAnalyst,UPSTREAM_COMMIT
 from ..workbench import fixture
 from .policy_adapter import FixedRuntime,FixedSupervisor,FixtureSupervisor
+from .native_learning import Spec,prepare
+from .learned_runtime import LearnedRuntime,LearnedSupervisor,MatchedNativeBackend,MeasuredFixtureBackend
 
 VERSION="demo_single_investigation_v1"
 
@@ -28,8 +30,9 @@ class MalformedFixture(OfflineBackend):
         return r
 
 def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixture",terms=None,
-            confirmed=False,allow_assumed=False,financial=None,inject_failure=False):
-    if policy not in ("adaptive","fixed") or mode not in ("fixture","native"):
+            confirmed=False,allow_assumed=False,financial=None,inject_failure=False,
+            transitions=None,training_updates=60,training_batch_size=128,training_seed=42):
+    if policy not in ("adaptive","fixed","rl","rsrl") or mode not in ("fixture","native"):
         raise ValueError("unsupported demo policy/backend")
     if profile not in ("general",*CASES):
         raise ValueError("unsupported completion profile")
@@ -42,14 +45,35 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
             raise ValueError("failure injection is restricted to fixture mode")
     elif event.to_dict()!=fixture().to_dict() or terms is not None or financial is not None:
         raise ValueError("fixture mode accepts only invented fixture evidence, no financial mapping or paid terms")
+    learned=policy in ("rl","rsrl")
+    artifact=None
+    if learned:
+        if profile not in ("summary","position_risk") or financial is not None or inject_failure:
+            raise ValueError("learned demo supports summary/position risk only; no financial mapping or injected failure")
+        roles=tuple(c for c in ("fundamentals","news") if c in mandate.allowed)
+        reserved=2 if profile=="position_risk" else 0
+        if reserved and not {"stress","verify"}<=set(mandate.allowed):
+            raise ValueError("position-risk learned run requires stress and verify permissions")
+        max_workers=min(2,mandate.max_executions-reserved,mandate.max_tasks-reserved)
+        if max_workers<1:raise ValueError("insufficient slots for learned acquisitions and mandatory deliverables")
+        spec=Spec(exposure_bps=mandate.exposure_bps,lam=mandate.risk_aversion if policy=="rsrl" else 0.,
+                  max_workers=max_workers,allowed=roles,worker_budget_usd=float(terms.budget_usd) if terms else 2.,
+                  worker_deadline_seconds=mandate.deadline_seconds).validate()
+        if policy=="rsrl" and spec.lam<=0:raise ValueError("RSRL requires positive risk aversion")
+        environment,trained,artifact=prepare(event,spec,transitions=transitions,fixture=mode=="fixture",
+                                             updates=training_updates,batch_size=training_batch_size,seed=training_seed)
+    elif transitions is not None:
+        raise ValueError("transition archive is only used by learned policies")
     p=dict(kind=VERSION,mode=mode,policy=policy,completion_profile=profile,mandate=asdict(mandate),
            event_id=event.event_id,event_sha256=fingerprint(event.to_dict()),allow_assumed=allow_assumed,
            model_terms=asdict(terms) if terms else None,financial_sha256=fingerprint(financial) if financial else None,
            prompt_sha256=fingerprint(PROMPT_RESOURCE),response_schema_sha256=fingerprint(RESPONSE_FORMAT),
-           upstream_commit=UPSTREAM_COMMIT,inject_failure=inject_failure)
+           upstream_commit=UPSTREAM_COMMIT,inject_failure=inject_failure,
+           learned_artifact_sha256=fingerprint(artifact) if artifact else None)
     with locked_run(out,False,p) as root:
         atomic_json(root/"job.json",dict(status="running"))
         try:
+            if artifact:atomic_json(root/"learned_model.json",artifact)
             ledger=None
             if mode=="native":
                 from langchain_openai import ChatOpenAI
@@ -58,18 +82,21 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
                 llm=ChatOpenAI(model=terms.model,base_url="https://api.openai.com/v1",max_retries=0,
                                timeout=90,max_tokens=terms.output_cap)
                 supervisor=ResourceSupervisor(llm.bind(response_format=RESPONSE_FORMAT),ledger,terms.model)
-                backend=NativeBackend(NativeAnalyst(llm,terms.model,max_rounds=terms.max_rounds,
+                backend=(MatchedNativeBackend if learned else NativeBackend)(NativeAnalyst(llm,terms.model,max_rounds=terms.max_rounds,
                                                      allow_assumed=allow_assumed,budget=ledger))
             else:
                 supervisor=FixtureSupervisor()
-                backend=MalformedFixture() if inject_failure else OfflineBackend()
+                backend=MeasuredFixtureBackend() if learned else MalformedFixture() if inject_failure else OfflineBackend()
             if policy=="fixed":
                 supervisor=FixedSupervisor(supervisor,profile,financial is not None)
+            if learned:supervisor=LearnedSupervisor(environment,trained,artifact,supervisor,seed=training_seed)
             def persist(s):
+                if artifact:s["learned_artifact_sha256"]=fingerprint(artifact)
                 atomic_json(root/"orchestration.json",s)
             r=run_plan(event,mandate,supervisor,backend,checkpoint_path=root/"graph-checkpoints.sqlite",
-                       profile=profile,runtime_cls=FixedRuntime if policy=="fixed" else ResourceRuntime,
+                       profile=profile,runtime_cls=LearnedRuntime if learned else FixedRuntime if policy=="fixed" else ResourceRuntime,
                        allow_assumed=allow_assumed,budget=ledger,financial=financial,persist=persist)
+            if artifact:r["learned_artifact_sha256"]=fingerprint(artifact)
             atomic_json(root/"orchestration.json",r)
             summary=dict(kind=VERSION,plan_sha256=fingerprint(p),result_sha256=fingerprint(r),
                          status=r["status"],trace_sha256=fingerprint(r["trace"]),plan_trace_sha256=fingerprint(r["plans"]))
@@ -83,10 +110,12 @@ def execute(event,mandate,out,*,profile="general",policy="adaptive",mode="fixtur
 def cli():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--mode",choices=("fixture","native"),default="fixture")
-    p.add_argument("--policy",choices=("adaptive","fixed"),default="adaptive")
+    p.add_argument("--policy",choices=("adaptive","fixed","rl","rsrl"),default="adaptive")
     p.add_argument("--profile",choices=("general",*CASES),default="position_risk")
     p.add_argument("--allowed",nargs="+",choices=tuple(CAPABILITIES),default=list(CAPABILITIES))
     p.add_argument("--objective");p.add_argument("--output-dir",required=True)
+    p.add_argument("--transitions");p.add_argument("--training-updates",type=int,default=60)
+    p.add_argument("--training-batch-size",type=int,default=128);p.add_argument("--training-seed",type=int,default=42)
     p.add_argument("--split");p.add_argument("--event-id");p.add_argument("--financial-mappings")
     p.add_argument("--allow-assumed-availability",action="store_true")
     p.add_argument("--execute-paid",action="store_true");p.add_argument("--inject-failure",action="store_true")
@@ -116,7 +145,8 @@ def cli():
                     max_decisions=12,deadline_seconds=a.deadline_seconds,allowed=tuple(a.allowed)).validate()
     r=execute(event,mandate,a.output_dir,profile=a.profile,policy=a.policy,mode=a.mode,terms=terms,
               confirmed=a.execute_paid,allow_assumed=a.allow_assumed_availability,financial=financial,
-              inject_failure=a.inject_failure)
+              inject_failure=a.inject_failure,transitions=a.transitions,training_updates=a.training_updates,
+              training_batch_size=a.training_batch_size,training_seed=a.training_seed)
     print(json.dumps(dict(status=r["status"],output_dir=a.output_dir),indent=2))
 
 if __name__=="__main__":

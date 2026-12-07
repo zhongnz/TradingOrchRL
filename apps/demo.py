@@ -75,6 +75,7 @@ def render(r,*,historical=False,details=True):
             st.caption("Latest policy decision: "+latest["status"])
             if latest.get("action",{}).get("rationale"):st.text(latest["action"]["rationale"])
             if latest.get("error"):st.warning(latest["error"])
+            if latest.get("learned_decision"):st.json(latest["learned_decision"],expanded=False)
         return
     findings,trace,evidence=st.tabs(["Assessment","Decision log","Evidence"])
     with findings:
@@ -109,6 +110,7 @@ def render(r,*,historical=False,details=True):
                 st.caption(item["kind"]+" · "+str(row["decision"])+" · "+row["status"]+" · "+a.get("action",""))
                 if a.get("rationale"):st.text(a["rationale"])
                 if row.get("error"):st.text(row["error"])
+                if row.get("learned_decision"):st.json(row["learned_decision"],expanded=False)
                 if a.get("tasks"):
                     st.write([CAPS.get(t["capability"],t["capability"]) for t in a["tasks"]])
             with st.expander("Raw event at selected index"):st.json(rows[i-1],expanded=False)
@@ -153,7 +155,10 @@ elif page=="Research terminal":
     proc=st.session_state.get("demo_proc")
     active=proc is not None and proc.poll() is None
     profile=st.selectbox("Completion profile",list(PROFILES),format_func=PROFILES.get,disabled=active)
-    policy=st.radio("Policy",["adaptive","fixed"],format_func=lambda x:"Resource-aware adaptive" if x=="adaptive" else "Predetermined wave, same gates and synthesis",disabled=active)
+    policy=st.radio("Policy",["adaptive","fixed","rl","rsrl"],format_func={"adaptive":"Resource-aware adaptive LLM","fixed":"Predetermined wave, same gates and synthesis","rl":"Learned risk-neutral research allocation","rsrl":"Learned CVaR-sensitive research allocation"}.get,disabled=active)
+    learned=policy in ("rl","rsrl")
+    if learned:
+        st.info("Learned controller directly selects fundamentals, news and stop. Training uses donor operational transitions and a stipulated exposure-weighted evidence-shortfall proxy, NOT actual financial loss. Position-risk stress and verification remain deterministic. No mapped extraction, market forecast or trading.")
     with st.form("demo_launch"):
         objective=st.text_area("Research mandate",CASES.get(profile,"Inspect the evidence and identify unresolved uncertainties."),max_chars=4000,disabled=active)
         exposure=st.slider("Hypothetical exposure (NAV bps)",0,2000,500,25,disabled=active)
@@ -161,10 +166,14 @@ elif page=="Research terminal":
         slots=st.number_input("Maximum task executions",1,10,5,disabled=active)
         deadline=st.number_input("Soft deadline (seconds)",10,600,180,disabled=active)
         allowed=st.multiselect("Permitted capabilities",list(CAPS),default=list(CAPS),format_func=CAPS.get,disabled=active)
+        if learned:
+            updates=st.slider("Offline policy training updates",1,150,60)
+            train_seed=st.number_input("Policy training seed",0,1000000,42)
+            if native:transitions=st.text_input("Empirical transition archive","results/dev-observable-transitions")
         if native:
             split=st.text_input("Sealed development split","results/earnings-sealed/development")
             event=st.text_input("Exact frozen event ID","AAPL-0000320193-25-000055")
-            mapping=st.text_input("Authorised source-layout mapping","results/development-financial-mappings-v2.json")
+            mapping=st.text_input("Authorised source-layout mapping","results/development-financial-mappings-v2.json") if not learned else ""
             model=st.text_input("Model","gpt-4.1-mini-2025-04-14")
             rate_in=st.text_input("Confirmed USD per million input tokens")
             rate_out=st.text_input("Confirmed USD per million output tokens")
@@ -176,10 +185,12 @@ elif page=="Research terminal":
             consent=st.checkbox("I confirm provider terms and authorise this new paid run using public evidence only.")
             st.caption("Requires a locally configured OpenAI key and pinned TradingAgents installation. No automatic retries.")
         else:
-            inject=st.checkbox("Inject malformed analyst report (synthetic failure)")
+            inject=st.checkbox("Inject malformed analyst report (synthetic failure)") if not learned else False
         start=st.form_submit_button("Launch investigation",disabled=active)
     if start and not active:
         try:
+            if learned and profile not in ("summary","position_risk"):raise ValueError("Learned policies support summary and position risk only.")
+            if learned and policy=="rsrl" and lam<=0:raise ValueError("RSRL requires positive risk aversion.")
             if not allowed:raise ValueError("Select at least one permitted capability.")
             if native:
                 if not (consent and assumed and os.environ.get("OPENAI_API_KEY")):
@@ -198,6 +209,8 @@ elif page=="Research terminal":
             args=[sys.executable,"-m","tradingorchrl.demo.service","--mode","native" if native else "fixture",
                   "--policy",policy,"--profile",profile,"--objective",objective,"--output-dir",str(out),
                   "--exposure-bps",str(exposure),"--risk-aversion",str(lam),"--max-executions",str(slots),"--deadline-seconds",str(deadline),"--allowed",*allowed]
+            if learned:args+=["--training-updates",str(updates),"--training-seed",str(train_seed)]
+            if learned and native:args+=["--transitions",transitions]
             if native:
                 args+=["--split",split,"--event-id",event,"--model",model,"--input-rate",rate_in,"--output-rate",rate_out,
                        "--input-token-ceiling",str(input_cap),"--output-token-cap",str(output_cap),"--max-calls",str(calls),"--budget-usd",dollars,
@@ -220,6 +233,12 @@ elif page=="Research terminal":
             try:
                 r=read(root/"orchestration.json")
                 render(r,details=rc is not None)
+                if (root/"learned_model.json").exists():
+                    with st.expander("Learned controller provenance and proxy-model results"):
+                        artifact=read(root/"learned_model.json")
+                        st.write(artifact["note"])
+                        st.json({k:artifact[k] for k in ("spec","provenance","initial_metrics","trained_metrics")},expanded=True)
+                        st.download_button("Download trained controller",json.dumps(artifact,indent=2),file_name="learned_model.json",key="native_weights")
             except (OSError,KeyError,ValueError):st.caption("No readable investigation snapshot yet.")
             if rc is not None:
                 st.caption("Execution process exited with code "+str(rc)+".")
@@ -248,6 +267,8 @@ elif page=="Policy arena":
             try:
                 p1,r1=load_single(left);p2,r2=load_single(right)
                 keys=("event_sha256","mandate","mode","completion_profile","model_terms","financial_sha256","inject_failure","allow_assumed")
+                if (p1["policy"] in ("rl","rsrl")) != (p2["policy"] in ("rl","rsrl")):
+                    raise ValueError("Learned acquisition protocol differs from free-form policies; not a matched comparison.")
                 if any(p1[k]!=p2[k] for k in keys):raise ValueError("Run inputs differ; comparison is not matched.")
                 rows=[]
                 for p,r in ((p1,r1),(p2,r2)):
@@ -257,7 +278,7 @@ elif page=="Policy arena":
                         api_calls=budget.get("attempts",0),usd=budget.get("accounted_usd"),seconds=r["elapsed_seconds"],
                         claims=len(r["registry"]["claims"])))
                 st.dataframe(rows,hide_index=True,use_container_width=True)
-                st.caption("Matched inputs and common gates/synthesis. Single stochastic run per policy; no adjudicated quality or economic performance.")
+                st.caption("Matched declared inputs and common gates/synthesis. Single stochastic run per policy; no adjudicated quality or economic performance. Learned policies share the pinned variant-C worker protocol; their training assumptions and artifacts must be checked separately.")
             except (ValueError,OSError,KeyError,TypeError) as e:st.error(str(e))
 
 elif page=="Risk lab":

@@ -37,3 +37,18 @@ def test_no_initial_stop_and_masks():
 def test_native_donor_required():
     with pytest.raises(ValueError,match="transition archive"):
         prepare(fixture(),Spec(),updates=1,batch_size=8)
+
+
+def test_service_and_artifact_replay(tmp_path):
+    pytest.importorskip("langgraph.checkpoint.sqlite")
+    from tradingorchrl.demo.service import execute
+    from tradingorchrl.demo.replay import load_single
+    e=fixture()
+    r=execute(e,Mandate("Risk",max_executions=4),tmp_path/"service",profile="position_risk",
+              policy="rsrl",training_updates=2,training_batch_size=8)
+    assert r["status"]=="finished_review_required"
+    p,s=load_single(tmp_path/"service")
+    assert p["learned_artifact_sha256"]==s["learned_artifact_sha256"]
+    path=tmp_path/"service"/"learned_model.json"
+    a=json.loads(path.read_text());a["weights"][0][0]+=1;path.write_text(json.dumps(a))
+    with pytest.raises(ValueError,match="artifact fingerprint"):load_single(tmp_path/"service")
