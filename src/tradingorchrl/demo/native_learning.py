@@ -31,6 +31,7 @@ class Spec:
     worker_deadline_seconds:float=180.
     max_workers:int=2
     allowed:tuple=("fundamentals","news")
+    loss_model:str="legacy"
 
     def validate(self):
         for k in ("exposure_bps","lam","alpha","shock_fraction","latency_bps_per_second","nav_usd","worker_budget_usd","worker_deadline_seconds"):
@@ -40,6 +41,8 @@ class Spec:
             raise ValueError("invalid proxy or risk parameters")
         if self.max_workers not in (1,2) or not self.allowed or len(set(self.allowed))!=len(self.allowed) or not set(self.allowed)<=set(ACTIONS[:2]):
             raise ValueError("one or two authorised research roles and at most two workers required")
+        if self.loss_model not in ("legacy","severity_mixture") or (self.loss_model=="severity_mixture" and self.shock_fraction*3.9>1):
+            raise ValueError("unsupported severity model or shock exceeds 100 percent")
         return self
 
 def features(o):
@@ -125,6 +128,9 @@ def evaluate(env,policy):
 def train(env,*,updates=60,batch_size=128,seed=42):
     if type(updates) is not int or not 1<=updates<=150 or type(batch_size) is not int or not 8<=batch_size<=512 or type(seed) is not int or seed<0:
         raise ValueError("invalid training settings")
+    if env.spec.loss_model=="severity_mixture":
+        from .tail_benchmark import train_mixture
+        return train_mixture(env,updates=updates,batch_size=batch_size,seed=seed)
     p=Policy();before=evaluate(env,p);hist=[]
     qr,qa,gr,ga=[np.random.default_rng(x) for x in np.random.SeedSequence(seed).spawn(4)]
     c=env.spec;eta=0.
