@@ -1,6 +1,8 @@
 """Durable conservative per-request accounting; not a provider billing guarantee."""
 import json
 import os
+from threading import RLock
+from functools import wraps
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
@@ -26,6 +28,13 @@ def money(value):
         raise ValueError("expected finite nonnegative monetary value")
     return x
 
+def synchronized(fn):
+    @wraps(fn)
+    def locked(self,*a,**kw):
+        with self._mutex:
+            return fn(self,*a,**kw)
+    return locked
+
 class Budget:
     """Reserve a worst-case stated per-call cost BEFORE invoking a model.
 
@@ -35,6 +44,7 @@ class Budget:
     The caller must hold the run-directory lock for the entire lifetime.
     """
     def __init__(self,path,*,max_calls,limit_usd,input_cap,output_cap,input_rate,output_rate,require_existing=False):
+        self._mutex=RLock()
         self.path=Path(path)
         self.max_calls=max_calls
         self.limit=money(limit_usd)
@@ -57,10 +67,13 @@ class Budget:
         self.save()
     def cost(self,i,o):
         return (self.input_rate*i+self.output_rate*o)/Decimal(1000000)
+    @synchronized
     def save(self):
         atomic_json(self.path,self.data)
+    @synchronized
     def spent(self):
         return sum((money(a["accounted_usd"]) for a in self.data["attempts"]),Decimal(0))
+    @synchronized
     def reserve(self,context):
         if any(a["status"]=="overrun" for a in self.data["attempts"]):
             raise BudgetExceeded("reported usage exceeded stated token ceiling; new calls blocked")
@@ -71,6 +84,7 @@ class Budget:
              accounted_usd=str(self.reserve_cost),usage=None))
         self.save()
         return i
+    @synchronized
     def finish(self,index,usage):
         a=self.data["attempts"][index]
         if a["status"]!="reserved":
@@ -88,6 +102,7 @@ class Budget:
         self.save()
         if a["status"]=="overrun":
             raise BudgetExceeded("provider reported usage above stated token ceiling; review ledger")
+    @synchronized
     def summary(self):
         return dict(attempts=len(self.data["attempts"]),accounted_usd=str(self.spent()),
                     next_call_reservation_usd=str(self.reserve_cost),

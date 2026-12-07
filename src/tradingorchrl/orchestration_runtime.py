@@ -16,11 +16,13 @@ from .workbench import Config, resource_cost
 
 class Runtime:
     def __init__(self,event,mandate,supervisor,backend,*,allow_assumed=False,
-                 persist=None,budget=None,clock=time.monotonic):
+                 persist=None,budget=None,clock=time.monotonic,financial=None):
         event.validate(allow_assumed);mandate.validate()
         self.event=event;self.m=mandate;self.supervisor=supervisor;self.backend=backend
         self.verifier=TargetedVerifier(event,allow_assumed)
-        self.gate=Gate(mandate);self.persist=persist;self.budget=budget;self.clock=clock
+        self.financial=deepcopy(financial)
+        self.available=tuple(c for c in mandate.allowed if c!="financial" or financial is not None)
+        self.gate=Gate(mandate,self.available);self.persist=persist;self.budget=budget;self.clock=clock
         self.started=clock()
 
     def initial(self):
@@ -65,8 +67,9 @@ class Runtime:
         view=dict(decision_number=number,mandate=asdict(m),
             scope=dict(event_id=e.event_id,ticker=e.ticker,as_of=e.as_of,
                        sources=[dict(source_id=x.source_id,family=x.family,sha256=x.sha256) for x in e.sources]),
-            capabilities={c:CAPABILITIES[c] for c in m.allowed},
+            capabilities={c:CAPABILITIES[c] for c in self.available},
             action_schemas={k:sorted(v) for k,v in ACTIONS.items()},
+            optional_finish_fields=["task_findings"],
             tasks=list(s["tasks"].values()),registry=s["registry"],
             remaining_executions=m.max_executions-s["executions"],
             remaining_decisions=m.max_decisions-number,
@@ -115,8 +118,11 @@ class Runtime:
 
     def approval_request(self,s):
         row=s["trace"][-1]
-        if s["status"]!="in_progress" or row["status"]!="accepted" or row["action"]["action"]!="execute":
+        if s["status"]!="in_progress" or row["status"]!="accepted" or row["action"]["action"] not in ("execute","execute_batch"):
             raise ValueError("approval requires an accepted execution")
+        if row["action"]["action"]=="execute_batch":
+            return dict(decision=row["decision"],tasks=[deepcopy(s["tasks"][i]) for i in row["action"]["task_ids"]],
+                proposal_sha256=fingerprint(row["action"]))
         t=s["tasks"][row["action"]["task_id"]]
         return dict(decision=row["decision"],task_id=t["id"],capability=t["capability"],
             objective=t["objective"],depends_on=deepcopy(t["depends_on"]),claim_ids=deepcopy(t["claim_ids"]),
@@ -160,7 +166,15 @@ class Runtime:
         elif kind=="finish":
             s["final"]=dict(findings=[dict(**f,claim=reg.claims[f["claim_id"]]["claim"],semantic_status="unreviewed") for f in a["findings"]],
                 uncertainties=a["uncertainties"],reason=a["rationale"],human_review_required=True)
+            if "task_findings" in a:
+                s["final"]["task_findings"]=[dict(**f,result_sha256=fingerprint(tasks[f["task_id"]]["result"]),semantic_status="unreviewed") for f in a["task_findings"]]
             s["status"]="finished_review_required"
+        elif kind=="execute_batch":
+            s=self.prepare_batch(s)
+            if s["status"]=="in_progress":
+                # Reference backend deliberately executes the same batch serially.
+                return self.merge_batch(s,[self.local_worker(t,s["trace"][-1]["decision"]) for t in self.batch_tasks(s)])
+            return s
         elif kind=="execute":
             t=tasks[a["task_id"]];cap=t["capability"]
             t["status"]="running";s["executions"]+=1;s["counts"][cap]=s["counts"].get(cap,0)+1
@@ -181,12 +195,10 @@ class Runtime:
                         reported_usd=resource_cost(record,getattr(self.backend,"rates",None)))
                     if not obs["report_present"]:
                         raise ValueError("empty analyst report")
-                elif cap=="retrieve":
-                    t["result"]=search_passages(self.verifier,t["objective"])
+                elif cap in ("retrieve","stress","financial"):
+                    t["result"]=self.local_result(t)
                 elif cap=="verify":
                     t["result"]=dict(verifications=self.verifier.verify(reg,t["claim_ids"]))
-                elif cap=="stress":
-                    t["result"]=stress_scenarios(Config(exposure_bps=self.m.exposure_bps,lam=self.m.risk_aversion))
                 t["status"]="completed";row["status"]="completed"
             except BudgetExceeded:
                 t["status"]="failed";row["status"]="budget_blocked";s["status"]="budget_review_required"
@@ -196,6 +208,66 @@ class Runtime:
             finally:
                 t["elapsed_seconds"]=max(0.,self.clock()-begin)
         s["registry"]=reg.snapshot()
+        self.save(s)
+        return s
+
+    def local_result(self,t):
+        if t["capability"]=="retrieve":
+            return search_passages(self.verifier,t["objective"])
+        if t["capability"]=="stress":
+            return stress_scenarios(Config(exposure_bps=self.m.exposure_bps,lam=self.m.risk_aversion))
+        if t["capability"]=="financial" and self.financial is not None:
+            return deepcopy(self.financial)
+        raise ValueError("not an authorised read-only capability")
+
+    def prepare_batch(self,state):
+        s=deepcopy(state);row=s["trace"][-1]
+        if s["status"]!="in_progress" or row["status"]!="accepted":
+            raise ValueError("batch requires accepted action")
+        if self.expired():
+            row["status"]="deadline_blocked";s["status"]="deadline_review_required";self.save(s);return s
+        a=self.gate.check(row["action"],s["tasks"],self.registry(s),s["executions"],s["counts"])
+        if a["action"]!="execute_batch":
+            raise ValueError("not a batch")
+        for tid in a["task_ids"]:
+            t=s["tasks"][tid];t["status"]="running"
+            cap=t["capability"];s["counts"][cap]=s["counts"].get(cap,0)+1
+            s["executions"]+=1
+        row["status"]="executing_batch"
+        self.save(s)
+        return s
+
+    def batch_tasks(self,s):
+        row=s["trace"][-1]
+        if row["status"]!="executing_batch":
+            raise ValueError("batch not authorised")
+        return [deepcopy(s["tasks"][i]) for i in row["action"]["task_ids"]]
+
+    def local_worker(self,t,decision):
+        # No registry, budget, provider, task-state or checkpoint mutation.
+        begin=time.monotonic()
+        try:
+            if t["status"]!="running" or t["capability"] not in self.available:
+                raise ValueError("worker not authorised")
+            result=self.local_result(t);status="completed"
+        except Exception:
+            result=None;status="failed"
+        return dict(decision=decision,task_id=t["id"],status=status,result=result,
+            elapsed_seconds=time.monotonic()-begin)
+
+    def merge_batch(self,state,results):
+        s=deepcopy(state);row=s["trace"][-1];expected=self.batch_tasks(s)
+        selected=[r for r in results if r["decision"]==row["decision"]]
+        by_id={r["task_id"]:r for r in selected}
+        if len(by_id)!=len(selected) or set(by_id)!={t["id"] for t in expected}:
+            raise ValueError("missing or duplicate batch results")
+        for t in expected:
+            r=by_id[t["id"]]
+            if r["status"] not in ("completed","failed"):
+                raise ValueError("invalid batch outcome")
+            s["tasks"][t["id"]].update(status=r["status"],result=r["result"],elapsed_seconds=r["elapsed_seconds"])
+        row["status"]="completed" if all(r["status"]=="completed" for r in selected) else "task_failed"
+        row["batch_task_ids"]=[t["id"] for t in expected]
         self.save(s)
         return s
 

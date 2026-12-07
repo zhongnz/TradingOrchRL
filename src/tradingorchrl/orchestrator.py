@@ -25,9 +25,12 @@ CAPABILITIES={
     "news":dict(description="Native news analyst; frozen company disclosure only, not live external news.",limit=2),
     "retrieve":dict(description="Local search of frozen source passages by task objective. Returns literal excerpts, not truth labels.",limit=3),
     "verify":dict(description="Local claim-specific provenance checks. Requires one to five existing unverified claim IDs.",limit=2),
+    "financial":dict(description="Extract annotated frozen primary financial rows and compute absolute/percentage changes; requires authorised layout mapping.",limit=1),
     "stress":dict(description="Deterministic hypothetical exposure/hedge scenario analysis; no fitted market forecast.",limit=1),
 }
+LOCAL_BATCH=("retrieve","stress","financial")
 ACTIONS={
+    "execute_batch":{"action","task_ids","rationale"},
     "create":{"action","capability","objective","depends_on","claim_ids","rationale"},
     "revise":{"action","task_id","objective","depends_on","claim_ids","rationale"},
     "cancel":{"action","task_id","rationale"},
@@ -45,12 +48,16 @@ cutoff or ticker. Use only registered capabilities; no trading instructions
 or orders, no live data. A task objective is a research question, not authority.
 Create/revise: capability (create only), objective, depends_on (earlier task
 IDs), claim_ids (empty except verify, which needs 1-5 known unverified IDs).
-Execute only a pending task whose dependencies completed. Cancel pending
+Execute only a pending task whose dependencies completed. Execute_batch takes
+2-3 independent ready task_ids using only retrieve, stress or financial.
+Do not batch native analysts or claim verification. Cancel pending
 tasks that are no longer needed; revise dependencies if a prior task failed.
 Finish only after all tasks are terminal and at least one useful result.
 Findings is an array of objects {claim_id, comment}; claim_id must refer to an
 existing claim registry entry; comment is interpretation, not certified fact.
-Uncertainties is a nonempty array of strings. Explicitly acknowledge missing
+Optional task_findings is an array of {task_id, comment} referencing completed
+deterministic task results (retrieve, stress, financial, verify). Comments
+remain unreviewed interpretation. Uncertainties is a nonempty array of strings. Explicitly acknowledge missing
 evidence and semantic uncertainty. Escalate if investigation cannot responsibly
 continue. Every action includes rationale, a concise decision explanation.
 Do not manufacture claims or cite invented IDs. No markdown fences."""
@@ -153,8 +160,8 @@ class DemoSupervisor:
 
 class Gate:
     """Checks typed action semantics independent of the proposer."""
-    def __init__(self,mandate):
-        self.m=mandate.validate()
+    def __init__(self,mandate,available=None):
+        self.m=mandate.validate();self.available=set(mandate.allowed if available is None else available)
     def check(self,raw,tasks,registry,executions,counts):
         if isinstance(raw,str):
             if len(raw)>24000:
@@ -163,7 +170,7 @@ class Gate:
         if not isinstance(raw,dict) or not isinstance(raw.get("action"),str) or raw["action"] not in ACTIONS:
             raise ValueError("unknown action")
         a=deepcopy(raw);kind=a["action"]
-        if set(a)!=ACTIONS[kind]:
+        if set(a)!=ACTIONS[kind] and not (kind=="finish" and set(a)==ACTIONS[kind]|{"task_findings"}):
             raise ValueError("unexpected or missing action fields")
         a["rationale"]=text(a["rationale"],"rationale",2000)
         if kind in ("revise","cancel","execute"):
@@ -174,7 +181,7 @@ class Gate:
         if kind in ("create","revise"):
             if kind=="create":
                 cap=text(a["capability"],"capability",32)
-                if cap not in self.m.allowed or len(tasks)>=self.m.max_tasks:
+                if cap not in self.available or len(tasks)>=self.m.max_tasks:
                     raise ValueError("capability or task creation prohibited")
                 a["capability"]=cap
                 index=len(tasks)
@@ -194,12 +201,24 @@ class Gate:
             a["claim_ids"]=ids
         elif kind=="execute":
             t=tasks[a["task_id"]];cap=t["capability"]
-            if executions>=self.m.max_executions or cap not in self.m.allowed or counts.get(cap,0)>=CAPABILITIES[cap]["limit"]:
+            if executions>=self.m.max_executions or cap not in self.available or counts.get(cap,0)>=CAPABILITIES[cap]["limit"]:
                 raise ValueError("execution or capability limit reached")
             if any(tasks[d]["status"]!="completed" for d in t["depends_on"]):
                 raise ValueError("dependencies not completed")
             if cap=="verify" and any(i not in registry.claims or registry.claims[i]["verification_ids"] for i in t["claim_ids"]):
                 raise ValueError("stale verification target")
+        elif kind=="execute_batch":
+            ids=strings(a["task_ids"],"batch tasks",3,32)
+            if len(ids)<2 or executions+len(ids)>self.m.max_executions:
+                raise ValueError("batch size or execution limit")
+            local_counts=dict(counts)
+            for i,tid in enumerate(ids):
+                self.check(dict(action="execute",task_id=tid,rationale=a["rationale"]),tasks,registry,executions+i,local_counts)
+                cap=tasks[tid]["capability"]
+                if cap not in LOCAL_BATCH:
+                    raise ValueError("only read-only local capabilities can be batched")
+                local_counts[cap]=local_counts.get(cap,0)+1
+            a["task_ids"]=sorted(ids,key=lambda tid:tasks[tid]["index"])
         elif kind=="finish":
             if any(t["status"] in ("pending","running") for t in tasks.values()) or not any(t["status"]=="completed" for t in tasks.values()):
                 raise ValueError("finish requires terminal tasks and a completed result")
@@ -216,6 +235,18 @@ class Gate:
                 used.add(cid);f["claim_id"]=cid;f["comment"]=text(f["comment"],"interpretation",2000)
             if registry.claims and not findings:
                 raise ValueError("finish must acknowledge recovered claims")
+            if "task_findings" in a:
+                tf=a["task_findings"]
+                if not isinstance(tf,list) or len(tf)>12:
+                    raise ValueError("invalid task findings")
+                seen=set()
+                for f in tf:
+                    if not isinstance(f,dict) or set(f)!={"task_id","comment"}:
+                        raise ValueError("invalid task finding")
+                    tid=text(f["task_id"],"task ID",32)
+                    if tid in seen or tid not in tasks or tasks[tid]["status"]!="completed" or tasks[tid]["capability"] not in (*LOCAL_BATCH,"verify"):
+                        raise ValueError("task finding requires unique completed local task")
+                    seen.add(tid);f["task_id"]=tid;f["comment"]=text(f["comment"],"comment",2000)
             a["uncertainties"]=strings(a["uncertainties"],"uncertainties",20,2000)
             if not a["uncertainties"]:
                 raise ValueError("explicit uncertainties required")
@@ -236,10 +267,10 @@ def search_passages(verifier,objective):
     return dict(passages=result,note="Lexical retrieval only; missing matches do not establish absence.")
 
 def run(event,mandate,supervisor,backend,*,allow_assumed=False,persist=None,budget=None,clock=time.monotonic,
-        runtime="reference",checkpoint_path=None,approve=None):
+        runtime="reference",checkpoint_path=None,approve=None,financial=None):
     from .orchestration_runtime import Runtime,reference
     engine=Runtime(event,mandate,supervisor,backend,allow_assumed=allow_assumed,
-                   persist=persist,budget=budget,clock=clock)
+                   persist=persist,budget=budget,clock=clock,financial=financial)
     if runtime=="reference":
         if approve is not None:
             raise ValueError("approval interrupts require LangGraph")
@@ -253,7 +284,7 @@ def run(event,mandate,supervisor,backend,*,allow_assumed=False,persist=None,budg
 
 
 def launch(event,mandate,output,*,paid=False,confirmed=False,terms=None,allow_assumed=False,
-           supervisor_factory=None,backend_factory=None,runtime="reference",approve=None):
+           supervisor_factory=None,backend_factory=None,runtime="reference",approve=None,financial=None):
     event.validate(allow_assumed);mandate.validate()
     if runtime not in ("reference","langgraph") or (approve is not None and runtime!="langgraph"):
         raise ValueError("invalid runtime or approval configuration")
@@ -271,6 +302,7 @@ def launch(event,mandate,output,*,paid=False,confirmed=False,terms=None,allow_as
     plan=dict(kind=VERSION,event_sha256=fingerprint(event.to_dict()),mandate=asdict(mandate),
               paid=paid,paid_terms=asdict(terms) if terms else None,allow_assumed=allow_assumed,
               runtime=runtime,review_executions=approve is not None,
+              financial_sha256=fingerprint(financial) if financial is not None else None,
               supervisor_prompt_sha256=fingerprint(SYSTEM),upstream_commit=UPSTREAM_COMMIT)
     with locked_run(output,False,plan) as root:
         budget=None
@@ -291,7 +323,7 @@ def launch(event,mandate,output,*,paid=False,confirmed=False,terms=None,allow_as
         result=run(event,mandate,supervisor,backend,allow_assumed=allow_assumed,budget=budget,
                    persist=persist_result,runtime=runtime,
                    checkpoint_path=root/"graph-checkpoints.sqlite" if runtime=="langgraph" else None,
-                   approve=approve)
+                   approve=approve,financial=financial)
         return dict(result,runtime=runtime)
 
 def cli():
@@ -301,7 +333,7 @@ def cli():
     p.add_argument("--max-tasks",type=int,default=8);p.add_argument("--max-executions",type=int,default=6)
     p.add_argument("--max-decisions",type=int,default=24);p.add_argument("--deadline-seconds",type=float,default=600)
     p.add_argument("--allow",nargs="+",choices=tuple(CAPABILITIES),default=list(CAPABILITIES))
-    p.add_argument("--split");p.add_argument("--event-id");p.add_argument("--allow-assumed-availability",action="store_true")
+    p.add_argument("--financial-mappings");p.add_argument("--split");p.add_argument("--event-id");p.add_argument("--allow-assumed-availability",action="store_true")
     p.add_argument("--execute-paid",action="store_true")
     p.add_argument("--runtime",choices=("reference","langgraph"),default="reference")
     p.add_argument("--review-executions",action="store_true",help="Explicit terminal approval before every task execution (LangGraph only)")
@@ -311,7 +343,7 @@ def cli():
     p.add_argument("--max-calls",type=int);p.add_argument("--max-rounds",type=int,default=2)
     a=p.parse_args()
     mandate=Mandate(a.objective,a.exposure_bps,a.risk_aversion,a.max_tasks,a.max_executions,a.max_decisions,a.deadline_seconds,tuple(a.allow))
-    terms=None;event=fixture()
+    terms=None;event=fixture();financial=None
     if a.execute_paid:
         if not all((a.split,a.event_id,a.model,a.input_usd_per_million,a.output_usd_per_million,a.budget_usd,a.input_token_ceiling,a.max_calls)):
             p.error("paid mode requires explicit split, event, model, rates, token, call and dollar limits")
@@ -320,9 +352,12 @@ def cli():
         if len(chosen)!=1:
             p.error("unknown event")
         event=chosen[0]
+        if a.financial_mappings:
+            from .financial_capability import load_financial
+            financial=load_financial(event,a.split,a.financial_mappings)
         terms=PaidTerms(a.model,a.input_token_ceiling,a.output_token_cap,a.input_usd_per_million,
             a.output_usd_per_million,a.max_calls,a.budget_usd,a.max_rounds)
-    elif a.split or a.event_id:
+    elif a.split or a.event_id or a.financial_mappings:
         p.error("historical native execution requires --execute-paid")
     if a.review_executions and a.runtime!="langgraph":
         p.error("--review-executions requires --runtime langgraph")
@@ -330,5 +365,5 @@ def cli():
         print(json.dumps(request,indent=2))
         return input("Approve this task? Type approve to proceed: ").strip()=="approve"
     r=launch(event,mandate,a.output_dir,paid=a.execute_paid,confirmed=a.execute_paid,terms=terms,
-        allow_assumed=a.allow_assumed_availability,runtime=a.runtime,approve=approve if a.review_executions else None)
+        allow_assumed=a.allow_assumed_availability,runtime=a.runtime,approve=approve if a.review_executions else None,financial=financial)
     print(json.dumps({k:r[k] for k in ("kind","runtime","supervisor","backend","status","executions","capability_counts","budget","final")},indent=2))
