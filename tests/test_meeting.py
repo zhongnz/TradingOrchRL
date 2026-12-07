@@ -59,4 +59,7 @@ def test_meeting_ui_populated_model_charts(tmp_path):
     a.sidebar.radio[0].set_value("02 · Risk & learning").run()
     assert not a.exception
     assert any("HYPOTHETICAL PROXY" in x.value for x in a.markdown)
-    assert len(a.get("arrow_vega_lite_chart"))==2
+    # Streamlit versions expose the Vega-Lite protobuf with different names.
+    charts=a.get("vega_lite_chart")+a.get("arrow_vega_lite_chart")
+    assert len(charts)==2, str(a)
+    assert not any("Load the offline convergence benchmark" in x.value for x in a.info)
