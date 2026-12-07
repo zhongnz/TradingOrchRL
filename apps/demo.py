@@ -144,6 +144,10 @@ if page=="Recorded investigations":
             root=st.text_input("Single demo run directory","results/demo-run")
             p,r=load_single(root)
             st.success("Recorded demo run: full result and plan fingerprints checked.")
+            if p.get("learned_artifact_sha256"):
+                artifact=read(Path(root)/"learned_model.json")
+                with st.expander("Recorded learned policy provenance"):
+                    st.json({k:artifact[k] for k in ("spec","provenance","initial_metrics","trained_metrics")},expanded=True)
         render(r,historical=True)
     except (ValueError,KeyError,OSError,TypeError,StopIteration) as e:
         st.info("Load a completed local archive. "+str(e))
@@ -270,6 +274,11 @@ elif page=="Policy arena":
                 if (p1["policy"] in ("rl","rsrl")) != (p2["policy"] in ("rl","rsrl")):
                     raise ValueError("Learned acquisition protocol differs from free-form policies; not a matched comparison.")
                 if any(p1[k]!=p2[k] for k in keys):raise ValueError("Run inputs differ; comparison is not matched.")
+                if p1["policy"] in ("rl","rsrl"):
+                    a1=read(Path(left)/"learned_model.json");a2=read(Path(right)/"learned_model.json")
+                    same_spec=lambda a:{k:v for k,v in a["spec"].items() if k!="lam"}
+                    if same_spec(a1)!=same_spec(a2) or any(a1[k]!=a2[k] for k in ("provenance","seed","updates","batch_size","feature_names","actions")):
+                        raise ValueError("Learned training settings differ beyond risk weighting.")
                 rows=[]
                 for p,r in ((p1,r1),(p2,r2)):
                     budget=r["budget"] or {}

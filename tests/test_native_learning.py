@@ -52,3 +52,20 @@ def test_service_and_artifact_replay(tmp_path):
     path=tmp_path/"service"/"learned_model.json"
     a=json.loads(path.read_text());a["weights"][0][0]+=1;path.write_text(json.dumps(a))
     with pytest.raises(ValueError,match="artifact fingerprint"):load_single(tmp_path/"service")
+
+
+def test_matched_native_backend_passes_raw_history():
+    from tradingorchrl.demo.learned_runtime import MatchedNativeBackend
+    class Budget:
+        input_rate="0.4";output_rate="1.6"
+    class Native:
+        budget=Budget()
+        def run(self,role,event,prior,*,variant):
+            assert role=="news" and variant=="C"
+            assert prior==[{"role":"fundamentals","report":"unmodified report"}]
+            return {"ok":True}
+    native=Native()
+    backend=MatchedNativeBackend(native)
+    assert backend.execute("news",fixture(),"Ignored custom task text",
+                           [{"role":"fundamentals","report":json.dumps({"report":"unmodified report","observable":{}})}],"T001")=={"ok":True}
+    assert native.run_key=="T001"

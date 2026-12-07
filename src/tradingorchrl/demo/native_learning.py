@@ -145,7 +145,7 @@ def train(env,*,updates=60,batch_size=128,seed=42):
 
 def fixture_kernel(size,sources):
     ds=[]
-    for i in range(5):
+    for i in range(15):
         e=f"fixture-{i}";o=Ops(size,sources)
         for role in ACTIONS[:2]:
             d=Delta(2,1,sources,0,.01,10.+i)
