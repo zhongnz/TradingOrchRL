@@ -1,0 +1,672 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Specifications 17–24 | TradingOrchRL Research</title><link rel="stylesheet" href="research.css"></head><body><header><a class="brand" href="../research.html">TradingOrchRL<small>Research documentation · V2</small></a><div class="toplinks"><a href="specifications.html">Specification library</a><a href="../index.html">Commercial site</a></div></header><div class="layout"><aside><nav><a href="../research.html">Research home</a><a href="specifications.html">Specification index</a><a href="specifications-1.html">01–08</a><a href="specifications-2.html">09–16</a><a href="specifications-3.html" aria-current="page">17–24</a></nav></aside><main><div class="chapterhero"><div class="kicker">Appendix · pinned source mirror</div><h1>Specifications 17–24</h1><p>Original Markdown text, verbatim at 00f5a2539d3f. These are historical phase documents; claims may be superseded. <a href="specifications.html">Return to index</a>.</p></div><div id="specs"><details id="spec-17"><summary>17 hybrid environment</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/17_hybrid_environment.md">Pinned original</a></p><pre class="spec-text"># Phase 4B — Empirical operational kernel / hypothetical economics
+
+This is a separate two-stage finite stochastic simulator. No real report
+splicing, financial labels, market returns, learned RL or paid calls.
+The previous regression analysis is exploratory; this module deliberately
+uses joint donor increments rather than independently sampled conditional
+means. It is a new model whose predictive performance must be checked.
+
+## Run
+
+    pip install -e &quot;.[test,gym,workbench]&quot;
+    pytest -q
+    tradingorchrl-hybrid validate --transitions results/dev-observable-transitions --group event --output-dir results/hybrid-validate-event
+    tradingorchrl-hybrid validate --transitions results/dev-observable-transitions --group issuer --output-dir results/hybrid-validate-issuer
+    tradingorchrl-hybrid compare --transitions results/dev-observable-transitions --group event --scenario configs/hybrid_scenario.json --output-dir results/hybrid-compare
+    tradingorchrl-hybrid compare --transitions results/dev-observable-transitions --group event --scenario configs/hybrid_uninformative.json --output-dir results/hybrid-negative-control
+
+All output directories must be fresh. Input manifest and trajectory continuity
+are verified. Validation excludes the whole event or issuer from donors;
+scores are stage-specific MAE or failure Brier, against a compatible
+stage/previous-role/next-role/source-count donor mean. Unsupported queries
+are explicitly counted; scores compare on the supported subset only.
+
+## Operational model
+
+Each sampled donor preserves additional distinct exact-text claims, additional
+quoted distinct claims, new served source count, structured report failure,
+reported USD and elapsed seconds jointly. Counts are not financial accuracy
+or rewards. The donor pool matches investigation stage, last/next role, source
+inventory size and already served count. Default 12 nearest neighbours,
+maximum three per event, at least three events, no partial neighbour pool.
+Distance is fixed absolute log size ratio / .5 plus at stage one log1p claim
+and quotation differences, twice failure difference, cost difference /.005
+and time difference /15. Stable hash tie-break; no issuer or event IDs as
+predictive features. Incompatible increments are excluded, never clipped.
+This is a conditional resampling assumption, not causal estimation or exact
+counterfactuals. Dataset has two served sources for all calls; retrieval
+failure effects are not identified. Max two invocations, repeated roles allowed.
+Budget/deadline guards require all supported outcomes to fit; this is finite
+simulation support, not a production API spending or latency guarantee.
+
+## Hypothetical finance
+
+Explicit config requires NAV USD (cost conversion to NAV bps), exposure,
+binary prior/returns, assumed signal accuracies, hedge fraction/fee, decay
+half-life in actual observed seconds, budget/deadline, alpha, lambda and eta.
+Mechanical outcomes are independent of latent financial scenario conditional
+on state/action. Successful structured output supplies an invented binary
+signal with specified symmetric accuracy; failure supplies no signal.
+Same-role repetition is uninformative by default. Cross-role signals assume
+conditional independence given the latent scenario. No claim count is turned
+into financial reward. Signal reliability is not estimated or inferred from
+quotation matching; this is a sensitivity model, not a forecast.
+
+Terminal hold/hedge P&amp;L uses symmetric upside/downside reduction and time
+decay; regret is measured against the hypothetical full-information time-zero
+choice. Reported API cost converted with fixed NAV, no arbitrary rescaling.
+No order execution, spread, market impact or other realised cost estimate.
+
+Compare immediate, four fixed two-worker paths, a mechanical heuristic,
+risk-neutral and risk-sensitive myopic VOI, risk-neutral and risk-sensitive
+two-step DP. All policies use same independent action guard; RN policies
+optimise with lambda zero but all evaluated at the configured lambda. The
+DP is exact at a FIXED eta for the finite donor model. It does not optimise
+eta globally. Evaluate actual model ES by pooling weighted losses across
+equally weighted contexts (not averaging per-context ES). Report both
+fixed-eta RU and mean cost+regret+lambda ES. DP dominance applies to its
+fixed-eta objective, not necessarily the separately evaluated ES. All
+policies act on observable mechanical state and hypothetical posterior;
+latent realised scenario is never passed to a policy. Context donor pools
+exclude the event/issuer, but scenario comparison is still simulated,
+not an independent validation of policy effectiveness on historical events.
+
+Negative control sets all signal accuracies to .5; with symmetric hedge
+and delay, an immediate decision should be examined rather than assuming
+information acquisition is valuable. Delay can alter the feasible hedge
+fraction; this is a scenario artefact, not evidence of market predictability.
+Further sensitivity over lambda, exposure, signal dependence, neighbour
+support and eta is needed. Do not fit RL before auditing these benchmarks,
+semantic labels and actual market outcomes.
+</pre></details><details id="spec-18"><summary>18 intelligent orchestration</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/18_intelligent_orchestration.md">Pinned original</a></p><pre class="spec-text"># Milestone A — Intelligent orchestration engine
+
+Separate bounded execution loop above existing TradingAgents adapter, claim
+registry, targeted verifier and budget ledger. Previous experiments and
+workbenches remain available. The adapter's optional delegated research
+question is only used by this new engine; default experimental prompts
+and records are unchanged.
+
+## Offline acceptance
+
+    pip install -e &quot;.[test,gym,workbench]&quot;
+    pytest -q
+    tradingorchrl-orchestrate --objective &quot;Assess the earnings disclosure and risks&quot; --output-dir results/intelligent-fixture
+    streamlit run apps/intelligent_workbench.py --server.address 127.0.0.1
+
+Offline uses invented evidence and a scripted supervisor; it tests the
+execution engine, not LLM planning quality. The UI displays the final task
+dependency graph, trace, registered claims, verification and final comments.
+All tasks, including cancelled/failed ones, remain in the audit trail.
+
+## Paid LLM baseline
+
+Select LLM + native financial analysts (paid) in the dashboard, choose a
+sealed development event, enter verified model/pricing/token limits, confirm
+and submit once. Or CLI:
+
+    tradingorchrl-orchestrate --objective &quot;Identify reported revenue, earnings and cash-flow changes and assess uncertainties relevant to the position&quot; --split results/earnings-sealed/development --event-id AAPL-0000320193-25-000055 --allow-assumed-availability --model MODEL --input-token-ceiling INPUT_CAP --input-usd-per-million INPUT_RATE --output-usd-per-million OUTPUT_RATE --max-calls 30 --budget-usd BUDGET --execute-paid --output-dir results/intelligent-native
+
+Replace placeholders with confirmed provider terms. Local API key and exact
+existing TradingAgents pin required. Supervisor and native workers use the
+same model by default, share one durable budget ledger and have no automatic
+provider retry. No new requests on widget rerender. This is a baseline to
+evaluate, not a trained or validated intelligent investment policy.
+
+## Architecture
+
+A user-authorised mandate fixes one historical event, exposure, risk-aversion
+scenario input, capability permissions, task/action/proposal limits and a
+soft deadline. The LLM sees this mandate, capability descriptions, earlier
+task outputs, registry and remaining resources. It returns exactly one
+typed action: create, revise, cancel, execute, finish or escalate. Creation
+and revision may reference only earlier tasks, preventing cycles; execution
+requires completed dependencies. The gate checks permissions, target IDs,
+caps and terminal conditions independently. Three consecutive invalid proposals
+end the run. Each failed task can be reconsidered by cancelling/revising
+dependent pending tasks. No arbitrary tools, code execution or trade endpoint.
+
+Capabilities: targeted native fundamentals/news (both from frozen company
+disclosure, not external news); lexical frozen passage retrieval; local
+claim provenance verification; hypothetical deterministic stress comparison.
+Native analysts receive only explicitly selected dependency task results
+and their delegated question. No evaluator answers, future returns or
+private labels. A final synthesis references registered claim IDs and
+explicit uncertainties; this does not establish semantic correctness.
+Source matching, no external source retrieval and no cross-asset portfolio
+reasoning. Free text reasoning/comments may contain errors and must be reviewed.
+The gate enforces structural authority, not semantic alignment of free text
+with the mandate. Prompt injection remains a research risk.
+
+Sequential execution only, no parallel execution, general-purpose agent
+framework dependency or arbitrary tool discovery. Caps are bounded, and
+deadline checks occur between actions (provider timeout is per call; no
+hard cancellation). No resume after interruption. Use a fresh directory.
+Persist orchestration.json after proposals/actions, before delegated
+execution, with raw proposals, task results, full native records and
+shared budget summary. Budget ledger is authoritative for accounted spend.
+The state view is hashed, not separately stored at every decision. UI is
+localhost-only and not an authenticated production deployment. Do not
+send confidential data to a provider through this demo.
+
+Next: actually execute and audit a few native LLM-supervised investigations,
+compare fixed/LLM baselines, expand capability coverage and semantic
+verification, then formalise decision points for RL/RSRL. Do not claim
+intelligent policy quality solely from scripted offline tests.
+</pre></details><details id="spec-19"><summary>19 langgraph runtime</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/19_langgraph_runtime.md">Pinned original</a></p><pre class="spec-text"># Optional LangGraph runtime (migration phase 1)
+
+The original task semantics and financial capabilities are shared by both
+runtimes. The Python reference loop and the LangGraph StateGraph call the
+same explicit serialisable Runtime.propose, validate and apply transitions.
+Graph nodes are separate proposal, gate, approval and execution nodes, not
+a single node wrapping the old loop. The gate revalidates before side effects.
+Graph routing is deterministic; LLM proposals do not control routing directly.
+
+## Install and run
+
+    pip install -e &quot;.[test,gym,workbench,graph]&quot;
+    pip check
+    pytest -q
+    tradingorchrl-orchestrate --runtime langgraph --objective &quot;Assess earnings disclosure and risk&quot; --output-dir results/graph-fixture
+
+Reference backend remains default for existing CLI scripts. Add
+--runtime langgraph to an explicitly authorised native execution command
+to use the graph backend. No paid calls are required for the fixture.
+
+Each graph run saves orchestration.json, run_plan.json and
+graph-checkpoints.sqlite, plus budget.json for paid mode. SQLite uses a
+fresh file and one thread within the locked run directory. These are local
+research artefacts; contain full investigation data, are not encrypted and
+must be protected. No hosted tracing service or LangSmith integration added.
+If the environment has tracing variables configured, disable them before
+handling sensitive data; do not use confidential data with this demo.
+
+## Human approval interrupts
+
+    tradingorchrl-orchestrate --runtime langgraph --review-executions --objective &quot;Assess earnings disclosure&quot; --output-dir results/graph-reviewed-fixture
+
+The graph pauses after the independent gate accepts each execute action,
+before any worker side effect. The CLI prints the task identity, objective,
+dependencies and proposal hash; type approve to resume that task. Any
+other response, EOF or keyboard interruption denies and ends the run for
+review. The task is revalidated and the deadline checked after approval.
+A rejection cannot be bypassed by model-generated approval. Approvals are
+in-process only; a checkpoint file is not authority to restart a paid run.
+
+## Scope and safety
+
+LangGraph dependency range is aligned with the existing pinned TradingAgents
+release (langgraph &gt;=1.2.12, sqlite &gt;=3.1.1); the extra bounds major versions.
+CI includes the graph tests. Local native dependency installation and live
+model execution still require acceptance testing.
+
+Checkpointing stores full serialisable state between nodes. The JSON audit
+and budget ledger are still authoritative for external calls; a graph
+checkpoint is not transactional with an API request. No automatic retry,
+checkpoint time travel, cross-process resume, parallel execution, or exactly-
+once provider guarantee. A failed paid call may consume budget. Never
+manually replay a paid graph node. Future safe resume needs durable
+idempotency/attempt reconciliation and a validated resume policy. Parallel
+paid scheduling also needs concurrent budget reservations and deterministic
+registry merge. Both are deliberately deferred. Interactive CLI approvals
+are available; the dashboard runtime selector launches a fresh graph without
+approval interrupts. To require approvals, use the documented CLI flag.
+
+The state machine refactor is covered by existing reference tests, graph
+equivalence tests, gate rejection, decision limits, approval allow/deny and
+SQLite checkpoint inspection. Offline fixtures test execution semantics, not
+financial reasoning, native model quality or learned RL.
+
+## Dashboard
+
+    streamlit run apps/intelligent_workbench.py --server.address 127.0.0.1
+
+Select LangGraph (local SQLite) under Execution runtime and run the offline
+scripted fixture. Reference remains the default, so existing experiments are
+not silently migrated. Every submitted run receives its own directory and
+checkpoint file. Rerendering or changing the runtime selector does not
+launch or replay an existing run. The dashboard displays the runtime used
+for the last submitted result, not merely the currently selected option.
+</pre></details><details id="spec-20"><summary>20 financial intelligence</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/20_financial_intelligence.md">Pinned original</a></p><pre class="spec-text"># v0.4 foundation — acceptance suite, deterministic finance, bounded local fan-out
+
+## Offline setup
+
+    pip install -e &quot;.[test,gym,workbench,graph]&quot;
+    pip check
+    pytest -q
+
+The new acceptance runner isolates three mandates for one identical frozen
+development event: executive summary, accounting consistency investigation
+and position-risk investigation. Order is deterministically shuffled; separate
+supervisor/backend instances, task state and checkpoint files per case; same
+model and scenario assumptions. The entire suite uses one durable budget
+ledger plus a per-case call cap. No case receives previous case outputs. An
+exhausted global budget skips remaining cases; an unhandled exception aborts
+the suite. No auto-retry, resume, or calls on dry run.
+
+    tradingorchrl-orchestration-acceptance --split results/earnings-sealed/development --event-id AAPL-0000320193-25-000055 --allow-assumed-availability --financial-mappings results/development-financial-mappings-v2.json --model MODEL --input-token-ceiling INPUT_CAP --input-usd-per-million INPUT_RATE --output-usd-per-million OUTPUT_RATE --max-calls 72 --case-calls 24 --budget-usd BUDGET --output-dir results/orchestration-acceptance --dry-run
+
+Replace model/rate/token/budget placeholders with confirmed provider terms.
+Dry run validates event, mapping and terms and prints the exact plan without
+creating files or contacting the provider. Execute by explicitly changing
+--dry-run to --execute-paid, with local OPENAI_API_KEY and pinned native
+TradingAgents installed. Case cap 24 and suite cap 72 are upper limits,
+not required calls. If dollar cap binds earlier, remaining work may not run.
+Use a fresh output directory. Keep the ledger and full case traces.
+
+Review summary.json, run_plan.json, budget.json and each case's
+orchestration.json. Assess relevance, stopping, accounting semantics,
+provenance, stress assumptions, resource use and governance. Differences
+between the mandates are not controlled treatment effects or accuracy scores.
+The supervisor may fail or run out of budget; do not filter those cases out.
+
+## Deterministic financial capability
+
+--financial-mappings accepts the existing development source-layout maps,
+not reference inventories or private evaluator labels. Literal frozen-row
+extraction reuses financial_extraction.extract and computes decimal changes.
+Only authorised mapped metrics can be extracted; missing/ambiguous rows stay
+unavailable. Negative/zero prior values have null percentage change. Map
+semantics and period comparability still require review. The mapping is
+not independently validated merely because numbers parse. No XBRL data
+fetch or reconciliation has been added here. Precomputed result is only
+exposed to the supervisor after it delegates the financial capability.
+The runtime hides this capability if no mapping is supplied. The workbench
+has an optional mapping path. Final synthesis may reference completed local
+task IDs and their result hashes (task_findings), as well as analyst claims.
+These interpretations remain unreviewed.
+
+## Bounded concurrent local execution
+
+The execute_batch action accepts two or three ready independent local tasks:
+retrieve, financial, stress. The gate validates the aggregate execution and
+capability caps, dependencies and unique IDs before dispatch. LangGraph uses
+Send, independent read-only workers, an additive result reducer and a
+deterministic task-index merge. Workers do not mutate the registry or ledger.
+The reference runtime executes the same batch serially. Optional CLI approval
+covers the entire batch before any worker starts. Neither native analysts nor
+claim verification may be batched. Parallel retrieval/stress/calculation is
+a foundation for later native fan-out, not evidence of provider latency gains.
+
+Budget reservations, settlements and summaries are synchronised with a
+process-local reentrant lock. The existing exclusive run-directory lock still
+prevents multiple writers across processes. This is not distributed accounting
+or exactly-once execution. Paid parallel execution remains blocked pending
+per-task reservation policy, isolated native workers, deadline semantics and
+fault/reconciliation tests. No live market prices, automatic XBRL retrieval,
+live dashboard streaming, cross-process recovery, or trained RL in this
+increment.
+</pre></details><details id="spec-21"><summary>21 reliable planning</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/21_reliable_planning.md">Pinned original</a></p><pre class="spec-text"># v0.4.1 — plan-level reliability increment
+
+The original action-level policy remains the default and its report parser
+is unchanged. New policy: --policy plan in the acceptance runner. Model
+calls propose bounded waves (1–3 tasks), finish or escalate. A deterministic
+compiler validates the entire wave before scheduling; new task IDs are
+assigned by the runtime, dependencies use earlier wave keys or completed
+task IDs. The same independent gate rechecks each execution. Capabilities,
+remaining limits, known eligible claims and finish eligibility are exposed
+in the view. Failed dependencies cancel dependent tasks, not independent
+tasks; the planner can replan the remaining investigation. Graph nodes
+separate proposal, validation, wave registration and scheduling. No paid
+parallel execution, replay or approval path in this experimental policy.
+
+Report recovery is opt-in for the new policy: one complete unlabelled JSON
+claim block (including the observed three-backtick opening and four-backtick
+closing fence) can be recovered; ambiguous blocks are rejected. Original
+report, source boundary, citation repairs and quotation status remain
+auditable. No automatic claim invention or semantic certification.
+Regression tests model the previously observed unlabelled fence,
+exact_quote alias, invalid task IDs, empty verification targets, empty
+uncertainties, failed dependencies and missing risk deliverable.
+
+Acceptance profiles (not hard-coded workflows) specify mechanical evidence
+and deliverable checks. Accounting requires mapped financial calculations
+when enabled plus targeted evidence inspection and at least one provenance
+check if claims exist. Risk requires hypothetical stress and a provenance
+check if claims exist. Summary requires a quoted claim or mapped financial
+result. These are deliberately stricter than the previous stopping rule;
+they are not independent proof of correctness or materiality. The final
+synthesis must reference accounting financial results and risk stress
+results. Human review and an explicit semantic caveat remain mandatory.
+The planner sees compact analyst excerpts and registry citation statuses;
+full original results are retained in the trace. No semantic numerical,
+period, accounting scope or unit reconciliation is implemented by this
+increment. The earlier unit error and prose coverage gap remain open.
+No claim of structured provider schema enforcement: JSON mode plus
+independent schema validation and bounded recovery.
+
+## Rerun the original experiment
+
+Use exactly the previous acceptance command with these changes:
+    
+    --policy plan
+    --output-dir results/orchestration-acceptance-plan
+
+Start with --dry-run; switch to --execute-paid only with explicit consent.
+Keep model, event, rates, caps, seed and mandate parameters constant. Same
+model does not guarantee the same stochastic samples. Different completion
+gates and prompt mean this is a compound engineering comparison, not an
+isolated causal test of planning granularity. Plan proposal count excludes
+deterministic scheduler actions; both are recorded. Compare cost, latency,
+completion, invalid proposals and independent financial review. Existing
+action-level acceptance mode stays default. No native results until run.
+
+Dashboard remains the existing action-level workbench in this increment.
+</pre></details><details id="spec-22"><summary>22 resource aware completion</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/22_resource_aware_completion.md">Pinned original</a></p><pre class="spec-text"># v0.4.2 — Resource-aware completion
+
+New opt-in --policy resource. Action and plan policies remain available.
+Resource planner uses a strict OpenAI response JSON schema for the
+supervisor, independent semantic/authority validation of action structure,
+short claim aliases resolved to canonical audit IDs, and explicit typed
+references to completed task results. Analyst report references are labelled
+unreviewed; they are not promoted to verified evidence. Provider schema
+compatibility is not live-tested; a provider rejection stops the case
+without an automatic fallback/retry.
+
+A conservative task-slot envelope checks each wave for capacity needed by
+outstanding mechanical deliverables. It reserves a verification slot for
+accounting/risk if an analyst is planned and no provenance check has yet
+completed. Automatic targeted provenance inspection uses that slot before
+the next planning decision, if eligible claims exist. The existing
+capability, dependency, task and execution gates remain authoritative.
+Feasibility is conditional on successful task outcomes; no guarantee of
+data availability, API budget, latency, sufficient semantics or all claims
+being checked. The automatic check targets at most five claims, consistent
+with the original mechanical completion profile, not all material claims.
+If only escalation is admissible, the runtime terminates without another
+model call; failed/incomplete states retain deterministic partial evidence,
+unresolved gaps and their original status. Partial is never counted as a
+finished investigation. No semantic reconciliation or new market data.
+
+## Offline archived compiler replay
+
+    tradingorchrl-orchestration-replay --split results/earnings-sealed/development --event-id AAPL-0000320193-25-000055 --financial-mappings results/development-financial-mappings-v2.json --allow-assumed-availability --archive results/orchestration-acceptance-plan
+
+Reconstructs original states from verified trace/plan fingerprints and
+recorded analyst reports, reruns both compiler checks at each proposal,
+and requires original accept/reject outcomes and reasons to reproduce.
+No backend or supervisor execution. Six final reference rejections should
+become admissible; invalid claim targeting and exhausted execution slots
+must still be rejected, not silently bypassed. The earlier wave which
+would exhaust the reserved verification slot should now be blocked.
+This is a compiler counterfactual on historical states, not a full
+counterfactual trajectory. Inspect output before any new paid execution.
+
+## Native comparison
+
+Keep the previous event, model, pricing, seed, limits and mandates. Change
+the acceptance command to --policy resource and a fresh
+--output-dir results/orchestration-acceptance-resource. Start with dry run,
+then explicit paid consent. Compare completion (not partial), supervisor
+calls, rejections, resource use, task choices and semantic review.
+Dashboard and native paid execution remain sequential and unchanged;
+provider schema is not yet validated live. Full raw traces and claims
+are retained locally. No paid calls required for unit tests/replay.
+</pre></details><details id="spec-23"><summary>23 hedge fund demo</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/23_hedge_fund_demo.md">Pinned original</a></p><pre class="spec-text"># Hedge fund meeting demo (v0.5-demo)
+
+The research goal is risk-sensitive orchestration, not a replacement for
+TradingAgents. The resource-aware runtime and original experiments remain
+unchanged. The meeting application joins existing execution, replay and
+mathematical components without claiming trained native RL.
+
+## Launch
+
+From the repository root in the existing empirical environment:
+
+    pip install -e &quot;.[test,gym,workbench,graph]&quot;
+    pip check
+    pytest -q
+    streamlit run apps/demo.py --server.address 127.0.0.1
+
+Use the displayed local URL. Keep the pinned TradingAgents installation
+and OpenAI dependency used in the native acceptance experiments. No key
+or data needed for the synthetic fixture and fixture risk laboratory.
+
+## Pages
+
+- Recorded investigations: point at extracted original acceptance archives
+  under results/orchestration-acceptance[-plan|-resource]. Checks plan,
+  execution and planning trace hashes and final task-result references.
+  Shows actual dependency graph and recorded event order. Does not invent
+  intermediate timestamps or rerun workers. Final snapshot stays visible.
+- Research terminal: select an explicit completion profile, mandate,
+  exposure, task limit and soft deadline. Run a scripted synthetic fixture
+  or actual resource-aware supervisor and native analysts. Paid mode
+  requires confirmed provider rates, ceilings, budget, assumed availability
+  convention and a local API key. New run directory per explicit launch.
+  A local subprocess writes atomic snapshots; a Streamlit fragment polls
+  them. Reloading the view does not start another paid run. No auto retry,
+  cancellation, cross-session recovery or guaranteed hard deadline.
+- Policy arena: compare matched archived versions or two completed single
+  runs with identical inputs. Fixed policy uses a predetermined one-wave
+  schedule (retrieve, fundamentals, financial if mapped or stress for risk),
+  same resource-aware gate and automatic assurance, same final synthesis
+  model for native execution, but no discretionary replanning. A fixed
+  run may escalate if its schedule cannot satisfy the constraints. Only
+  operational outcomes, not adjudicated financial performance.
+- Risk lab: recompute fixed, heuristic, myopic and exact finite-model DP
+  alternatives for a selected context and hypothetical scenario. Uses
+  either invented fixture increments or actual local empirical transition
+  archive with target event excluded. Economic signal accuracies, returns
+  and probabilities are assumptions. DP optimises fixed eta, not global
+  CVaR. Report both fixed-eta objective and separately computed ES. No
+  native learned-policy transfer.
+- Learned policies: train actual masked REINFORCE and CVaR-sensitive
+  REINFORCE in the original synthetic simulator; exact population evaluation
+  against untrained, fixed, heuristic and immediate-stop baselines. Inspect
+  root probabilities and a sampled trajectory. This is separate from the
+  empirical hybrid model; negative outcomes remain visible.
+
+## Offline rehearsal
+
+1. Launch app and run a synthetic position-risk fixture. Inspect graph,
+   resource envelope, recorded decisions and evidence. This is a scripted
+   smoke test, not an LLM.
+2. Select summary with malformed report injection. It should preserve
+   partial results and unresolved gaps rather than fabricate verified
+   claims. Controlled failure affects only synthetic fixture mode.
+3. Open the saved genuine resource acceptance archive, compare summary
+   and risk mandates. These are previously executed LLM investigations.
+4. Recompute the risk lab with different risk aversion and signal accuracy.
+   Do not claim the resulting hypothetical losses are actual P&amp;L.
+5. Rehearse a new native execution only with explicit consent; verify all
+   local prerequisites and budget. Prepare the recorded archive as fallback.
+6. Optionally run fixed and adaptive native policies with identical inputs;
+   compare the two fresh run directories under Policy arena.
+
+## Direct offline CLI smoke
+
+    python -m tradingorchrl.demo.service --mode fixture --profile position_risk --output-dir results/demo-fixture
+    python -m tradingorchrl.demo.service --mode fixture --profile summary --inject-failure --output-dir results/demo-failure
+
+Fresh directories required. Results contain the original evidence and raw
+reports; do not expose private labels or confidential information.
+This application binds locally, does not add external tracing, and is not
+a production service. Existing library/provider tracing environment
+settings should be disabled before the meeting.
+
+## Follow-up
+
+Matched native comparison runs, broader semantic review, and meeting rehearsal
+remain separate tasks. A single working trace is not financial validation.
+No paid API calls are required to exercise this increment offline.
+
+
+## Restricted learned native controller
+
+The Research Terminal now offers RL and RSRL in fixture and native modes.
+The controller trains locally on the existing joint operational donor model
+using the exact same empirical_state.encode / hybrid.Ops representation
+for native observations. Target-event donor exclusion; not independent
+financial policy validation. Max two analyst invocations. In native mode
+the workers receive the pinned variant-C prompt and raw prior reports used
+for the historical donor protocol; the user mandate is used in final
+synthesis, not to change the learned worker prompt. Summary and position
+risk only. No financial mapping for these policies. Position risk requires
+deterministic stress and automatic assurance outside the learned action set.
+Runtime independently compiles each candidate acquisition, masks unsupported
+actions, and fails closed on missing resource observations. STOP means
+finish only if completion gates permit, otherwise escalate for review.
+Only the final synthesis uses the supervisor LLM, and it cannot acquire
+more information. No trade or recommendation.
+
+Training objective (NAV bps): E[C + L_proxy] + lambda ES_alpha(L_proxy).
+C combines reported API cost converted at stipulated NAV and explicit
+latency price. L_proxy = exposure * assumed shock * (1 - sufficiency);
+sufficiency = min(1, matched distinct claims / 3) * served source fraction.
+This bounded mechanical proxy is NOT financial accuracy, materiality,
+portfolio risk or realised P&amp;L. It may incentivise unnecessary claims;
+independent semantic/economic labels are required for a research conclusion.
+The model uses independent quantile and gradient batches, global sampled
+eta and exact finite donor-model evaluation. Worker budget/time masks
+are finite-support model assumptions, stricter runtime gates still apply.
+No guarantee of improvement, native generalisation or provider billing.
+
+Offline first, fresh directory:
+
+    python -m tradingorchrl.demo.service --mode fixture --profile position_risk --policy rsrl --max-executions 4 --training-updates 20 --output-dir results/demo-learned-fixture
+
+Then run native only after explicit consent, selecting RL/RSRL in UI
+and the local results/dev-observable-transitions directory. Same public
+event, model and rates as the earlier acceptance run. Do not set financial
+mappings. Inspect learned_model.json, the plan fingerprint, and each
+learned_decision's observable state, permitted action probabilities and
+sampled choice. Compare RL/RSRL with identical mandates and seeds; neither
+single-run results nor simulated proxy metrics establish financial benefit.
+
+
+## Tail-risk diagnostic and richer operational proxy (v2)
+
+The original constant shock proxy is preserved as legacy. Under the Apple
+pilot, VaR at 95% saturated at the maximum possible loss, so RL and RSRL
+received identical gradients. A mean-preserving severity mixture is an
+explicit alternative, with (probability, multiplier) (.40,.5), (.40,1),
+(.19,1.9), (.01,3.9). These are hypothetical independent stress weights,
+not market estimates. At a 20% base shock they imply 10%,20%,38%,78% shocks.
+The controller integrates severity exactly in the score-function loss,
+and calibrates the global eta from exact finite-model loss mass each update.
+This is model-informed calibration, not purely model-free RL.
+
+The new oracle enumerates reachable loss support and minimises the global
+Rockafellar-Uryasev objective over eta and finite-horizon policies. Compare
+one-worker stop, fixed two-worker, untrained, neutral oracle and risk oracle
+at the same evaluation risk weight. Report policy disagreements, voluntary
+stop probability, mass at/above VaR and exact ES. A nonzero tail gradient
+does not imply a different optimum or better learned policy. Native
+execution still uses the same independent governance and source encoder.
+
+Run the full 120-cell grid and train the two disclosed severity reference
+settings (no API key required):
+
+    python -m tradingorchrl.demo.tail_benchmark --transitions results/dev-observable-transitions --event-id AAPL-0000320193-25-000055 --train-reference --output results/native-tail-sensitivity.json
+
+Grid: two loss models, alpha .80/.90/.95/.99, lambda .1/.5/1, opportunity
+cost .02/.1/.2/.5/1 NAV bps per worker-second. All cells reported. Optional
+--train-grid trains every cell and is substantially more expensive in CPU.
+These latency prices are illustrative opportunity cost, not actual fund
+expenses or API pricing. UI Learned policies includes an offline exact
+benchmark; Research terminal includes explicit severity/alpha/latency
+settings for learned native runs. CLI defaults remain legacy for
+reproducibility; opt in using --loss-model severity_mixture --risk-alpha
+0.95 --latency-bps-per-second 0.02. Do not present as economic validation.
+</pre></details><details id="spec-24"><summary>24 final meeting</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/24_final_meeting.md">Pinned original</a></p><pre class="spec-text"># v0.6 meeting demonstrator
+
+This is a research demonstrator, not a financial product. Existing demo,
+native and synthetic interfaces remain available.
+
+## 1. Offline benchmark
+
+From the existing empirical environment, install and test as usual.
+
+    python -m tradingorchrl.demo.convergence \
+      --transitions results/dev-observable-transitions \
+      --event-id AAPL-0000320193-25-000055 \
+      --output results/demo-convergence.json
+
+Three presets: reference (.95, .5, .02 bps/s), cost pressure (.95, .5, 1),
+illustrative separation (.99, 1, 1). The latter was selected after the
+earlier sensitivity audit, not an independent positive test.
+Compare sampled REINFORCE (seeds 42/44/46), exact policy gradients,
+oracle imitation and imitation + exact risk-sensitive fine-tuning.
+The deterministic methods run once. Exact gradients use path enumeration,
+global eta, backtracking and bounded weights; imitation is equal-stage
+counterfactual cross-entropy, not RL. Student linear policy class may
+not realise the oracle. Do not select a favourable seed or imply
+financial efficacy. All metrics are fitted-model proxy values.
+
+## 2. Offline rehearsal
+
+    python -m tradingorchrl.demo.meeting \
+      --mode fixture --output-dir results/demo-meeting-fixture
+
+The adaptive fixture is scripted, not an LLM. The other policies use
+the same invented worker outputs and governance. No API calls.
+
+## 3. Native suite (explicit paid consent)
+
+After inspecting the convergence result, confirm provider terms.
+Four separate case caps; with default case limits the aggregate authorised
+estimate is $8 and 96 calls. Actual invoice may differ; no automatic retry.
+Use a fresh directory. Do not set any financial mappings.
+
+    python -m tradingorchrl.demo.meeting \
+      --mode native --preset illustrative_separation \
+      --training-method imitation_finetune \
+      --split results/earnings-sealed/development \
+      --event-id AAPL-0000320193-25-000055 \
+      --transitions results/dev-observable-transitions \
+      --allow-assumed-availability \
+      --model gpt-4.1-mini-2025-04-14 \
+      --input-token-ceiling 1047576 --output-token-cap 4000 \
+      --input-rate 0.40 --output-rate 1.60 \
+      --case-calls 24 --case-budget-usd 2 \
+      --output-dir results/demo-meeting --execute-paid
+
+Select sampled instead of imitation_finetune to demonstrate purely
+sampled experience. Exact and imitation methods are model-informed;
+the default is a disclosed demo choice, not established superior.
+Four controllers use matched frozen variant-C worker prompts, identical
+source access, raw prior report handling, observation encoder, donor
+support masks, worker horizon, independent governance, deterministic
+stress and assurance, and shared final synthesis. Fixed schedule
+fundamentals then news if supported. Adaptive LLM selects a single
+action on the common observable state and mask with a separate strict
+schema; no unrestricted financial agent planning. Invalid selection
+escalates, and one available action is selected deterministically.
+RL/RSRL are sampled from trained masked policies. Native results remain
+stochastic and completion is not semantic correctness. Worker cost
+and time in proxy are not complete native suite expenses.
+
+The suite validates run and artifact fingerprints, common inputs and
+training settings. Each terminal case is archived, including escalation.
+Uncertain/overrun provider usage stops future cases. If interrupted, use
+the original data for review; no resume. Partial suite never represents
+a completed comparison.
+
+## 4. Meeting interface
+
+    streamlit run apps/meeting.py --server.address 127.0.0.1
+
+Read-only local view. Point sidebar at the suite, convergence and
+sensitivity JSON files. Run the existing tail_benchmark CLI if needed.
+The first sidebar section is the executive scorecard: recorded cost/time,
+completion, task sequences and inspectable decision evidence. Task sequence
+cards are registration order; a separate dependency graph shows real edges.
+Raw unreviewed synthesis is collapsed by default. The second section shows
+modelled risk, stopping probabilities, convergence and the full precomputed
+sensitivity grid. Sampled methods average all recorded seeds; native and
+proxy metrics are never combined. The third section opens genuine historical
+archives. Timestamped sensitivity filenames are discovered automatically
+when no canonical file exists. Export the verified operational comparison.
+No automatic paid actions.
+
+For a consistent meeting theme, optionally launch with:
+
+    streamlit run apps/meeting.py --server.address 127.0.0.1 --theme.base light --theme.primaryColor '#007e80'
+
+The visual refresh changes presentation only; no algorithms, ledgers or
+archived experiment schemas were changed.
+
+For an actual live custom research investigation keep using apps/demo.py.
+No native financial validation, learned-policy superiority, or guarantee
+of different sampled paths. Freeze scope after acceptance and rehearsal.
+</pre></details></div><div class="pager"><a href="specifications-2.html">← 09–16</a><a href="../research.html">Research home →</a></div></main></div></body></html>

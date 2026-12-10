@@ -1,0 +1,276 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Specifications 09–16 | TradingOrchRL Research</title><link rel="stylesheet" href="research.css"></head><body><header><a class="brand" href="../research.html">TradingOrchRL<small>Research documentation · V2</small></a><div class="toplinks"><a href="specifications.html">Specification library</a><a href="../index.html">Commercial site</a></div></header><div class="layout"><aside><nav><a href="../research.html">Research home</a><a href="specifications.html">Specification index</a><a href="specifications-1.html">01–08</a><a href="specifications-2.html" aria-current="page">09–16</a><a href="specifications-3.html">17–24</a></nav></aside><main><div class="chapterhero"><div class="kicker">Appendix · pinned source mirror</div><h1>Specifications 09–16</h1><p>Original Markdown text, verbatim at 00f5a2539d3f. These are historical phase documents; claims may be superseded. <a href="specifications.html">Return to index</a>.</p></div><div id="specs"><details id="spec-09"><summary>09 complementary channels</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/09_complementary_channels.md">Pinned original</a></p><pre class="spec-text"># 09 — Complementary evidence and sequential investigation (development)
+
+E01 is frozen as a one-event descriptive pilot; AI-assisted labels need independent human validation. Do not infer a loss model from the 56-fact inventory.
+
+XBRL: reuse the existing SEC client and public Company Facts API (https://www.sec.gov/search-filings/edgar-application-programming-interfaces). Join to SEC submissions by accession, form and filed date. Only 10-Q/10-K, exact period start/end and unit, standard US-GAAP entity-wide concepts. Latest eligible acceptance; conflicting aliases/context duplicates in the latest accession are ambiguous, no fallback. Assumed acceptance +24h must be &lt;= original event cutoff; this may make the just-filed 10-Q unavailable, which is a legitimate result. No date-only hindsight or current-period inference from later submissions. Exclude amendments conservatively. Company Facts is retrieved retrospectively, not a historical archive; SEC extraction revisions cannot be excluded. Apple mapping is deliberately narrow and uses explicit quarter starts. Segment/custom/dimensional facts need a later accession-specific inline XBRL processor (e.g. Arelle); not implemented. Reconciliation uses reference display precision; matching same issuer disclosures is consistency checking, not independent corroboration. Raw aggregate contains future facts; keep it outside policy input.
+
+Market: local CSV only, mandatory provenance, unadjusted close/volume, explicit session and availability timestamps. Filter by original cutoff, reject duplicate eligible sessions, no fabricated timestamps. Volatility is annualised sample SD of available close-to-close log returns, assuming 252 sessions/year; missing sessions/splits/dividends/exchange calendars are not validated. Obtain licensed data before empirical use. No download or live quote provider integrated.
+
+Sequential: four single-use channel actions (primary, XBRL, market, hypothetical stress), plus terminal hold/hedge. Independent action mask enforces availability, fixed time horizon and acquisition budget. No extra access to raw future facts, evaluation labels or outcomes via the observation API. A callback is not a security sandbox; in-process malicious code could access internals. Channel costs and durations are explicit assumptions, not measured end-to-end. All evidence fixed at event cutoff, elapsed simulated slots do not reveal later data. Source retrieval and analysis are separate; no new analyst invocation, automatic financial inference or learned policy.
+
+Economics: common NAV bps; exposure e, scenario asset return r, fraction h, elapsed t, half-life k, hedge fee f bps of hedged position. P&amp;L = e*r*(1-h*2^(-t/k))-e*h*f/10000. Symmetric hedge gives up upside; h=0 for hold. Diagnostic full-information reference max at t=0, regret = max(0, reference-P&amp;L). Acquisition cost separate, downside max(0,-P&amp;L), net P&amp;L subtracts acquisition cost. Weighted discrete ES of explicit scenario outcomes; objective mean(cost+regret)+lambda*ES. No estimates of actual outcome probabilities, hedge feasibility, slippage or price paths. The private scenario distribution is separate from public stress cases and revealed only to terminal evaluator. Example parameters are illustrative, not tuned or derived from E01. Diagnostic market threshold fixed at -2% by default; missing market evidence means hold for that particular rule, not a general recommendation. Acquire-all may incur costs without affecting the rule; negative control, not a strong full-information strategy.
+
+Next: collect real XBRL and market snapshots, validate timestamps and accession-level mapping, implement historical executable entry/exit/hedge rules and independent labels, collect branching worker trajectories with truly complementary evidence, estimate transition distributions on development events, compare Bayesian/VOI and sequential model-based baselines against RL on held-out events. No new RL claim until then.
+</pre></details><details id="spec-10"><summary>10 evidence conditioned decisions</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/10_evidence_conditioned_decisions.md">Pinned original</a></p><pre class="spec-text"># 10 — Evidence-conditioned decision optimisation (Phase 2F)
+
+Retain E01 and Phase 2E replay unchanged. Apple historical XBRL recovered 18/36 mapped facts, all comparative periods and all matching within rounding. No current-period fact passed the original acceptance-plus-24h criterion. Do not infer exact exclusion reasons or future availability from this alone. Market data absent. The original market-rule replay ignored primary and XBRL information; negative control, not a test of intelligence value.
+
+## Joint model
+A finite joint atom consists of weight, future scenario asset return and one categorical observation for each enabled acquisition. The policy observes only acquired categories. The full joint probability law is a declared modelling assumption, not knowledge of the realised atom. Posterior = conditional weights on compatible atoms. Correlation is retained; never multiply marginal likelihoods as if independent. Distinguish not acquired, observed unavailable, and unavailable action. Zero-likelihood observations in real replay abstain. An action may be missing at initial cutoff; project the joint model by marginalisation. That projection assumes the availability pattern is exogenous to the assumed law; no empirical missingness estimate. Stress is deterministic given declared scenarios and exposure, so it is not a predictive observation.
+
+## Objective and baselines
+Use common NAV bps and Phase 2E symmetric hedge model; reference is full-information time-zero diagnostic, not feasible oracle in live markets. Fixed eta terminal cost Q = E[regret + lambda/(1-alpha)*(downside-eta)+ | acquired evidence]. Stop chooses minimum Q over hold/hedge. Myopic compares stop with each acquisition cost plus expected next stop cost; DP compares with full continuation value. Deadline and budget independently constrain acquisition. Costs undiscounted, delay in P&amp;L. Terminal rule common functional form for all acquisition policies, eta may differ by policy; never reoptimise eta conditional on observed history. Exact DP minimises fixed-eta Bellman value plus lambda*eta over attainable loss support including zero. Finite support permits a global exact threshold search; lower envelope of affine fixed-policy objectives is concave between loss atoms. Myopic/fixed/stop candidate sweeps select by actual weighted ES objective, but are not claimed globally optimal over all thresholds in a heuristic family. At lambda=0 eta=0. Exact weighted atom evaluation marginalises realised atoms with action cache by observable state, no simulation noise. Report RU vs ES agreement, action counts, terminal rates, expected cost/regret/net P&amp;L, VaR/ES and objective. The exact oracle is model-known in-distribution only.
+
+## Development suite
+Uninformative negative control, perfectly redundant noisy signals, XOR complementarity positive control (each channel alone uninformative), and explicitly modelled missingness. All likelihoods, returns, costs and hedge terms hypothetical. XOR deliberately demonstrates a mathematical case of nonmyopic value, not evidence that actual SEC/XBRL data exhibit such complementarity. No training or testing on real outcomes. Compare immediate hold/hedge, stop optimiser, fixed acquire-all with same terminal rule, myopic VOI, exact DP. Strong model-based controls can outperform RL; do not presume RL advantage.
+
+## Real observation bridge
+Selected Apple Exhibit 99.1 rows parsed only within explicit statement sections, units and period header. No inventory labels or unacquired evidence. Incompatible layouts, conflicting rows and absent values stay missing. OCF year-over-year threshold and market-return threshold are declared illustrative rules; XBRL category describes availability only. Cross-check primary and acquired XBRL rows using period, unit and issuer-specific fiscal dates; matching same issuer is not independent corroboration. Crosschecks are descriptive output, not additional probabilistic updates in this version. Example model makes XBRL availability independent of returns and market redundant with primary; it is intentionally not fitted. Run fixed to exercise encoder, exact to show rational stopping under assumptions. No outcome evaluation on Apple, no trade action. In-process observation interface is not a security sandbox.
+
+## Remaining empirical work
+Collect licensed historical unadjusted/appropriately corporate-action-adjusted market data and independently specified executable post-cutoff entry/exit outcome paths, record provenance and separate labels from policy data. Collect branching specialist worker trajectories, build event-agnostic typed financial extraction and proper conditional feature calibration, use temporal development/validation/test splits, estimate outcome and observation law with uncertainty and sufficient events; assess calibration and value relative to deterministic and model-based baselines. Neither one event nor hypothetical examples identify rare-loss frequencies. The actual market outcome collector and fitted model are not implemented here. No claim of real financial utility, causal effect, or RL performance.
+</pre></details><details id="spec-11"><summary>11 empirical dataset</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/11_empirical_dataset.md">Pinned original</a></p><pre class="spec-text"># 11 — Phase 3A empirical dataset protocol
+
+## Scope and selection
+Freeze a purposive liquid-issuer universe (10 names) and filing dates Jan 2025–Mar 2026 before collecting any outcomes. Target ~50 unique issuer-quarter events, not a statistical sample or guaranteed count. All original Item 2.02 non-amended 8-K candidates in the date window are listed, including non-earnings notices. Explicit review against frozen source determines inclusion, fiscal period, duplicate resolution and reason. Do not select by market outcomes or LLM success. Failed collection remains visible and cannot be sealed. Existing E01 is development; no retroactive changes. New snapshots retrieved today, historical availability assumed acceptance+24h as before, not an archived dissemination log. Source text hashes preserve normalized evidence, not raw SEC bytes. SEC archive may have extraction changes. Universe is selected with present knowledge, not survivorship-free.
+
+Chronological splits by decision cutoff UTC: development &lt;2025-10-01; validation until 2026-01-01; test thereafter. Actual counts depend on eligibility; no random reshuffle. Candidate collection staging has all source texts: assign independent reviewer/evaluator, keep test split and private files outside development. Filesystem separation is an operational convention, not a security sandbox. Exclude labels whose exit or availability is at/after next split boundary. Cross-event overlapping windows within splits remain dependent; later use clustered/block uncertainty estimates, not iid repetitions.
+
+## Market data contract
+Use a licensed or otherwise authorised archived source covering all issuers and all sessions from at least 21 completed sessions before first cutoff through at least 20 sessions after last possible entry. Explicit market calendar (NYSE/Nasdaq regular session including holidays and early closes) CSV:
+session,open_at,close_at
+Dates ISO YYYY-MM-DD, times ISO timezone-aware. Can export a versioned calendar from an established open-source exchange calendar library; independently verify coverage/completeness. The importer checks ordering but cannot establish that no holiday/session was omitted from the supplied calendar.
+
+Unadjusted daily bar CSV:
+ticker,session,open,close,volume,available_at,corporate_action
+Availability at/after session close, as supplied by archive under explicitly assumed convention. Corporate action values none, split, dividend, other, unknown. Require positive traded prices and nonzero volume for usable windows. No auto-adjusted prices, fabricated timestamps, missing-session skipping or forward-filled data. Exclude any window containing a flagged action including dividend for this conservative price-only protocol; report coverage and possible selection bias. A later total-return protocol should use independently verified distributions and split factors. Provider and archive IDs required. No provider feed or subscription bundled. Raw archive may contain future values; never pass it to worker or policy. Public lookback output contains only complete 21-session trailing window available by cutoff; missing/action-marked window unavailable. Future labels evaluator-only.
+
+For each fixed decision delay 0/30/60 minutes after original cutoff, enter at first regular session open strictly after decision time; exit at close of the 1st/5th/20th session counting entry day as first. Require complete path and labels available before split boundary. Gross price return exit/open - 1; no actual fill guarantee, spread, impact, borrow, dividends or fees. A delay often maps to the same next open; daily labels cannot measure sub-session information value. This is a label definition, not yet a tradable strategy/backtest. Do not apply the earlier hypothetical half-life economics to observed market paths as though realised. Delay-specific forecast labels have different endpoints when entry shifts. The separate common_exit_paths field fixes the position mark to the first open after cutoff and the exit to a fixed horizon from that mark. Each feasible reduction occurs at the first open strictly after its decision time. The diagnostic reduction_pnl_bps helper evaluates partial liquidation against the same mark/exit with explicit assumed fee on reduced execution notional. It excludes the cutoff-to-mark gap, interest, slippage and market impact; no actual fill guarantee. These paths are private and not a full backtest.
+
+## Extraction
+Reviewed per-event source mapping: literal section/period-and-unit header/row label, column order, explicit start/end for each period, unit and consolidated scope, optional reviewer-approved standard XBRL concept names. No numeric reference values. Generic literal extractor accepts unique two-column rows only; unsupported layouts stay unavailable, including nonconsolidated/custom segment and more complex tables. The mapping author must verify header semantics and period/unit/scope, not just substring matching. These are annotated deterministic features, not LLM discoveries; compare against a separately reviewed reference before scientific claims. Do not allow a policy to see unacquired features or crosschecks. XBRL selection reuses accession/form/acceptance+24h filters; current/prior structured requests follow approved mappings independently of whether primary extraction succeeded; crosschecks flag missing primary rows. Raw Company Facts private; current data may not have been available historically. Missing or conflicting facts stay explicit. No fitted observation model or worker trajectories yet.
+
+## CVaR reporting fix
+Retain legacy eta_bps and ru_objective_bps (policy-generation threshold). New policy_eta_bps and ru_objective_at_policy_eta_bps explicitly identify these; evaluation_eta_bps (loss VaR) and ru_objective_at_evaluation_eta_bps reproduce direct ES for the fixed resulting policy, without changing its actions. For exact DP the generation threshold is already globally optimal. Fixed-policy action values now reflect forced remaining acquisition order, rather than only one-step-then-stop; report action_value_kind. Prior result files unchanged.
+
+## Next gate
+Review candidate coverage, label availability, missingness and financial extraction across development only. Do not run paid worker collection until data and reference rubric validated. 30-ish unique development events sufficient for feasibility only, not reliable tail-risk estimates or causal claims. Separate worker reliability sample from market outcome sample. Future work: independent news and additional data channels, branching native worker experiments, strong non-RL and learned policy comparisons, model calibration and larger temporal held-out universe.
+
+### Oversized SEC submissions and retries
+
+The full SGML response remains capped at 25 MB. On that specific failure, fetch the filing's official document index and individual accession-local 8-K and EX-99.1 HTML/text documents, retaining per-document URLs and sequence IDs. No binary exhibits, raised size limit, truncation or future data. If any required indexed document is missing, ambiguous or oversized, fail explicitly. This is a fallback with different extraction provenance; record it and review the actual evidence.
+
+    tradingorchrl-dataset collect --plan results/earnings-plan/plan.json --retry-from results/earnings-candidates --output-dir results/earnings-candidates-retry
+
+The retry verifies prior manifest/plan and all retained event hashes, copies validated successful snapshots, attempts only failed candidates, and generates a new unreviewed eligibility queue. Original collection remains unchanged. Review every candidate against the actual frozen source before sealing; metadata alone cannot support literal fiscal-period excerpts. The full-event hash includes retrieval timestamps, so a fresh copy of a previously studied accession (e.g. E01 Apple) is not interchangeable with old experiment input hashes.
+</pre></details><details id="spec-12"><summary>12 branching protocol</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/12_branching_protocol.md">Pinned original</a></p><pre class="spec-text"># Phase 3B — Branching worker development pilot
+
+Freeze C (corporate-event mandate plus capability masking) for both roles. A/B/C/D Apple evidence is preliminary; C is an engineering choice, not a demonstrated universal winner. All branches receive the same original SEC snapshot via the native pinned analyst adapters, not separate independent news sources or XBRL. No extra live tools. The second chronological development event per issuer is the chosen initial subset (avoids already tuned Apple E01 and focuses on non-year-end availability; selection informed by development observations, not a random sample). Smoke: AAPL and NVDA, one repetition. Expanded: all ten issuers, three repetitions. Branch order is seeded and randomised within event/repetition; model stochasticity is not seeded or guaranteed reproducible. Each branch starts fresh; the next worker receives only earlier report text plus its own permitted tool access. No reuse of stochastic outputs across branches. Empty reports and parse failures stay visible. Checkpoints retain completed workers; partial failed workers may be billed again on resume. Budget is application-side accounting under supplied model token ceiling and rates, not an invoice guarantee. No automatic paid run.
+
+Prepare review only after complete runs: private as-reported reference inventory must match development events and literal source excerpts; reference never enters worker. Separate scope/basis notes, including continuing operations and split adjustments; unresolved JNJ prior net income and EPS excluded from score rather than labelled wrong. Revenue recovered from alternate literal row. References are AI-assisted annotations, not independent ground truth; independent review required before scientific reporting. Blind queue hides branch labels but includes earlier reports to judge propagation, so complete blinding is impossible. Review every fact with correct/incorrect/omitted/indeterminate and reviewer; literal excerpt for correct/incorrect. Review prose separately; current scorer measures fact coverage, not all-prose precision or causal propagation. Cumulative coverage counts ever-correct facts; repeat correct counts quantify redundancy, not independent corroboration. Do not interpret multiple repetitions as independent market observations. Keep review assets, raw market data and outcomes evaluator-only. No economic evaluation before market labels exist.
+
+CLI: tradingorchrl-branching run --split results/earnings-sealed/development --tickers AAPL NVDA --event-rank 2 --repetitions 1 --order-seed 42 --model gpt-4.1-mini-2025-04-14 --input-token-ceiling 1047576 --input-usd-per-million 0.40 --output-usd-per-million 1.60 --output-token-cap 2500 --max-rounds 2 --max-calls 36 --budget-usd 3 --allow-assumed-availability --output-dir results/branch-smoke --dry-run
+
+Verify model access/pricing before explicit --execute-paid. Prepare: tradingorchrl-branching prepare --split results/earnings-sealed/development --runs results/branch-smoke --inventory results/development-reference-inventories_PRIVATE.json --output-dir results/branch-smoke-review
+
+Score after independent review: tradingorchrl-branching score --prepared results/branch-smoke-review --reviewed results/branch-smoke-reviewed.json --output-dir results/branch-smoke-scored
+</pre></details><details id="spec-13"><summary>13 expanded branching</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/13_expanded_branching.md">Pinned original</a></p><pre class="spec-text"># Phase 3B.2 — Six-branch development protocol
+
+Run with --design six --all-events --repetitions 3 for the proposed 30-event, 540-trajectory, 900-worker study. Same-role reinvestigation is a compute-matched control for role switching (not identical realised tokens or latency). First reports are independently generated across branches, so compare within event/repetition blocks but do not claim a causal effect conditional on identical first reports. Four-branch default and run plan remain compatible with the original smoke test. Use a fresh run directory for a changed design. Each analyst receives the same frozen SEC sources with variant C. No independent news feed, XBRL or market channel is added yet. Do not treat repetitions as additional independent events.
+
+Run a two-event six-branch dry run and check local tests first. After explicit paid execution and preparation, run:
+
+    tradingorchrl-branching assist --prepared results/branch-six-smoke-review --output-dir results/branch-six-smoke-assist
+
+Suggestions are numeric-only triage, not labels; metric, accounting basis, dates, sign, scope and grounding require reviewer confirmation. Unrecognised table formats and missing candidates do not establish omission. Score unchanged review format using branching score. Additional outputs: fact_transitions.json (status transitions, not causal error propagation), numerical_audit.json (reviewer-specified observations), paired_contrasts.json (cross vs same-role incremental discoveries). Prose clarification and inherited erroneous assertions require independent human review; no automatic causal or semantic classification. Keep reviewer reference assets evaluator-only.
+
+## Market acquisition interface
+
+    tradingorchrl-market-import requirements --split results/earnings-sealed/development --calendar results/us-equity-calendar.csv --output-dir results/dev-market-requirements
+
+Export the indicated tickers/dates from a licensed provider, with columns ticker,session,open,close,volume,corporate_action. Prices must be original unadjusted traded prices, not adjusted closes or back-adjusted opens; volume is raw shares, corporate_action is one of none,split,dividend,other,unknown. Only use none after verified complete corporate-action coverage; unknown is never treated as none. If multiple actions occur use other. Retain original provider file and documented mapping, permanent security identifiers where available, archive date and licence. No provider-specific export transformation or data access is assumed.
+
+    tradingorchrl-market-import import --split results/earnings-sealed/development --calendar results/us-equity-calendar.csv --raw /path/to/licensed-normalised-export.csv --provider PROVIDER --archive-id ARCHIVE --lag-minutes 60 --allow-assumed-availability --output-dir results/dev-market-import
+
+The lag is an illustrative assumption, not proof of historical availability. Inspect missing_sessions.csv, corporate-action counts and provenance before invoking existing tradingorchrl-market-labels on bars.csv. Strict outcome windows and split boundary remain unchanged. Daily bars cannot resolve seconds of analyst latency. Corporate-action exclusion may bias the sample. No live data acquired by this tool.
+</pre></details><details id="spec-14"><summary>14 decision workbench</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/14_decision_workbench.md">Pinned original</a></p><pre class="spec-text"># Decision Workbench — research demonstration MVP
+
+Connects interchangeable supervisors to bounded native analysts without changing the research experiments. Not empirically trained RL, a trading system or a validated financial risk model. Every investigation requires human review. No orders.
+
+## Install and launch
+
+From the repository root in the empirical environment:
+
+    pip install -e &quot;.[test,gym,workbench]&quot;
+    pytest -q
+    streamlit run apps/decision_workbench.py --server.address 127.0.0.1
+
+Synthetic fixture works offline, with invented evidence and signals. At low exposure the heuristic can stop after one worker; at high exposure it continues. Historical mode reads the existing completed local development archive: select event and intact trial. A different first report never gets spliced into another trajectory. Comparison is restricted to stopping/prefix decisions on the chosen path. The dashboard never makes API calls.
+
+## CLI (no cost)
+
+    tradingorchrl-workbench --mode fixture --policy heuristic --exposure-bps 100 --output-dir results/workbench-demo-low
+    tradingorchrl-workbench --mode fixture --policy heuristic --exposure-bps 800 --output-dir results/workbench-demo-high
+
+Historical replay (select actual event and trial IDs from run_plan.json):
+
+    tradingorchrl-workbench --mode archive --split results/earnings-sealed/development --archive results/branch-expanded --event-id EVENT_ID --trial-id TRIAL_ID --allow-assumed-availability --policy heuristic --output-dir results/workbench-archive
+
+## New native worker execution
+
+Only CLI can incur charges, with explicit opt-in, local API key, pinned TradingAgents and all budget terms. Example rates and ceilings are existing experiment assumptions; confirm current model access and prices independently before execution.
+
+    tradingorchrl-workbench --mode paid --execute-paid --split results/earnings-sealed/development --event-id AAPL-0000320193-25-000055 --allow-assumed-availability --policy heuristic --exposure-bps 100 --model gpt-4.1-mini-2025-04-14 --input-token-ceiling 1047576 --input-usd-per-million 0.40 --output-usd-per-million 1.60 --output-token-cap 2500 --max-rounds 2 --max-calls 6 --budget-usd 2 --output-dir results/workbench-native
+
+Variant C frozen evidence and tool masking; at most two distinct native roles (news/fundamentals). No verification or market worker wired into this demonstration. New locked output directory, durable API budget ledger, completed worker checkpoints; resume not supported for workbench runs. No public hosting, authentication or production sandbox.
+
+## Policy semantics
+
+- fixed: invoke all permitted roles up to cap.
+- heuristic: fundamentals first where available, then continue on weak mechanical retrieval/quotation diagnostics or hypothetical stress exposure of at least 100 NAV bps. Thresholds illustrative, not calibrated. Quotations are not financial correctness.
+- scenario_voi: compare stop vs one more worker with fixed-threshold Rockafellar–Uryasev transformed cost using existing symmetric hypothetical P&amp;L. Assumptions: prior adverse .25, returns -.20/+ .03, symmetric role accuracies .80/.65, conditional independence, cost .002 NAV bps per worker, half-life four abstract steps, 50% hedge fraction, 12 bps position fee. Config exposes these assumptions; dashboard exposes exposure, lambda, eta, worker cap. Fixed eta is user supplied, not globally optimised. Hypothetical only, no actual trade or financial forecast. Archive/paid CLI requires human assessment of each observed report as adverse, benign or unavailable. Unavailable stops without updating posterior. Fixture supplies invented benign signals. Historical dashboard does not infer financial signals.
+
+No private reference inventory, future outcome or reviewed labels are used by the supervisor. The existing synthetic REINFORCE, DP and correlated-observation models remain separate. Empirical transition estimation, integrated learned policy, semantic verification and prospective validation remain future work.
+
+Completed CLI writes workbench.json with assumptions, decisions, reports, citation diagnostics and known reported token cost and latency. Actual paid ledger is authoritative for application-side cost accounting; reported token totals are descriptive.
+</pre></details><details id="spec-15"><summary>15 assurance workbench</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/15_assurance_workbench.md">Pinned original</a></p><pre class="spec-text"># Agentic Assurance Workbench (v0.2 demonstration)
+
+A separate, local Streamlit application extends the earlier Decision Workbench.
+It does not replace the original experimental runner, change its data, or
+train an RL policy.
+
+## Launch
+
+    pip install -e &quot;.[test,gym,workbench]&quot;
+    pytest -q
+    streamlit run apps/assurance_workbench.py --server.address 127.0.0.1
+
+Start with Synthetic fixture. Compare fixed and adaptive assurance at
+100 and 800 NAV bps. The high-exposure fixture trace should be fundamentals,
+verify, news, stop; the low-exposure trace should be fundamentals, stop.
+The heuristic is intentionally illustrative, not learned or validated.
+
+Historical replay uses results/earnings-sealed/development and
+results/branch-expanded, accepts the explicit historical availability
+assumption, and selects one intact trial. It consumes only recorded prefixes,
+never synthesises counterfactual reports. Local verification is executed
+against frozen sources at replay time, not claimed as a recorded analyst.
+Only the native mode makes new API calls.
+
+## Registry and targeted verifier
+
+The registry groups identical whitespace-normalised claim text within the
+same event; no semantic canonicalisation or materiality inference. Each
+occurrence retains role, report ID, actual served IDs and original citations.
+Reports without structured claims are counted and require manual prose review.
+The verifier can locate literal claim text and cited quotations (including
+misidentified source IDs), and retrieve at most three token-overlap windows
+per claim. All excerpts retain original text offsets and source hashes.
+Candidate passages do not constitute entailment, financial fact correctness
+or proof of omission. Quote locations are bounded and not exhaustive
+occurrence counts. Each claim is targeted at most once; verification checks
+only occurrences present at that step. Later occurrences remain unreviewed.
+The supervisor prioritises unresolved provenance, then numeric claims, not
+estimated economic materiality. Maximum two analysts and one local
+verification batch of up to five claims. Local verification time is measured
+separately, with no new API token cost.
+
+## Native execution
+
+Use New native execution (paid), select a development event and explicitly
+enter verified pricing, model ID, token ceiling, call and dollar limits.
+The OpenAI key must be in the local environment; the same exact TradingAgents
+pin from the empirical environment is required. The form must be confirmed
+and submitted. Rerendering widgets does not execute new requests. Fixed or
+adaptive heuristic may be run separately; no automatic paid comparison.
+The paid worker uses variant C and the existing dispatcher. Evidence is sent
+to the configured model; do not use confidential data. This is localhost-only
+research software, not an authenticated hosted service.
+
+Each submission creates a fresh results/assurance-native/&lt;uuid&gt; directory.
+Run plan, durable budget ledger, completed worker checkpoints, claim registry
+and assurance trace are persisted. Trace and registry are updated after
+actions, and a pending analyst action is persisted before invocation.
+Budget stops and errors require human review. No automatic retry or resume.
+The ledger is authoritative for accounted usage; a failed worker may have
+incurred cost even without a completed report. The two JSON exports are
+individually atomically written, not a transactional database.
+
+## Scenario comparison
+
+A separate time-zero hypothetical hold/hedge comparison uses the existing
+symmetric P&amp;L and scenario ES calculations, with declared prior .25, adverse
+return -.20, benign return +.03, 50% hedge and 12 bps position fee.
+No posterior conditioning on claims, actual returns, investigation cost or
+delay in this panel. Lambda affects the scenario objective, not the adaptive
+heuristic. Neither the verifier nor this panel produces a trade recommendation.
+
+Outstanding: semantic adjudication, human reviewer calibration, independent
+market data, learned empirical transitions and integrated RSRL, independent
+verification sources, security review, production persistence and deployment.
+</pre></details><details id="spec-16"><summary>16 semantic adjudication</summary><p><a href="https://github.com/zhongnz/TradingOrchRL/blob/00f5a2539d3f8c2aa1a54d4e2e1e009096266bb2/docs/16_semantic_adjudication.md">Pinned original</a></p><pre class="spec-text"># Phase 4A — Provisional semantic adjudication
+
+Freeze v0.2 assurance demonstration at 6b1d00c. This phase is offline evaluation,
+not a runtime tool. Existing reports and preliminary reference inventories stay
+immutable. Use a distinct reviewer model if possible; model choice must be
+recorded and its reliability measured. No candidate hints, branch metadata or
+inherited report text are sent to the adjudicator. Full current report and
+mapped reference values/excerpts are sent; reference context may be insufficient,
+and this is not independent reference validation. Human auditors separately
+check the original frozen exhibits. Do not use these labels as runtime features.
+
+One initial JSON-mode request per report, with exact report excerpts, explicit
+status, observation and rationale for every mapped scalar. Deterministic checks
+reject malformed or numerically inconsistent replies, not semantic errors.
+Correct requires explicit numeric mapping; semantic contradictions may use
+null observation and a rationale. Indeterminate retains ambiguity. No guessing
+from growth rates, no inherited facts unless repeated, no fabricated excerpts.
+The prompt is frozen and hashed; raw responses and checkpoint identities are
+retained. Reports with reference issues require separate review. USD_thousand
+conversion is now supported; original historical candidate files are unchanged.
+
+## Sample first
+
+Place the existing private sampling key under results/ (do not distribute to
+human reviewers). The audit sample is 100 reports / 852 facts. Dry run:
+
+    tradingorchrl-adjudicate run --prepared results/branch-expanded-review --sample-key results/branch-expanded-audit-sampling-key_PRIVATE.json --model MODEL --input-token-ceiling INPUT_CAP --input-usd-per-million INPUT_RATE --output-usd-per-million OUTPUT_RATE --output-token-cap 6000 --max-calls 100 --budget-usd BUDGET --output-dir results/adjudication-audit --dry-run
+
+Replace placeholders with verified current model terms. Dry run has no API
+calls or output directory. Execute only after explicit consent by replacing
+--dry-run with --execute-paid. A single failed response is saved as rejected;
+the run stops. Inspect the rejection; use --resume with exactly the same plan
+to retry; call and dollar limits may be increased explicitly. Do not delete
+the ledger. No automatic retries. Output is provisional, not truth. Full
+report labels are exported only when the selected sample is complete.
+
+Human auditors fill the independent sample copy following its README. Compare:
+
+    tradingorchrl-adjudicate compare --prepared results/branch-expanded-review --sample-key results/branch-expanded-audit-sampling-key_PRIVATE.json --ai results/adjudication-audit/reviewed_PROVISIONAL.json --human results/human-audit-reviewed.json --output-dir results/adjudication-agreement
+
+Outputs descriptive confusion matrices, exact agreement, Cohen kappa, per-class
+agreement precision/recall, inverse inclusion probability weighted metrics,
+report-level agreement and private disagreements. No iid fact-level intervals.
+Review provenance and independence manually; code cannot certify human identity
+or reference accuracy. If the audit is used to tune the prompt/model, use
+separate independent validation before claiming generalisable agreement.
+No acceptance threshold is automatically assumed.
+
+After audit and review resolution, full population execution can omit
+--sample-key and use a fresh directory, explicit budget and 900-call initial
+limit. Do not run the full population before validating the audit. Full labels
+are structurally compatible with branching score, but all results remain
+provisional unless independently verified. No policy fitting or market returns
+are produced by this phase.
+
+## Label-free transition export
+
+    tradingorchrl-observations --split results/earnings-sealed/development --runs results/branch-expanded --output-dir results/dev-observable-transitions --allow-assumed-availability
+
+Produces one observed state/action/next-state record per analyst invocation,
+using validated checkpoint histories. Claim counts group exact text only.
+No evaluator reference or label file is read. Event and branch identifiers
+are metadata, not features. Do not train on them or split repeated reports
+randomly across train/test. Recorded path end is a design boundary, not a
+learned stopping decision. No economic rewards or fitted transition model.
+</pre></details></div><div class="pager"><a href="specifications-1.html">← 01–08</a><a href="specifications-3.html">17–24 →</a></div></main></div></body></html>

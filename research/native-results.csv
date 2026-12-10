@@ -1,0 +1,5 @@
+"policy","status","seconds","accounted_usd","calls","analysts","claims","matched_claims","checked","voluntary_stop"
+"fixed","finished_review_required","93.3627146660001","0.0171176","5","2","10","4","5","false"
+"adaptive","finished_review_required","76.87896103299863","0.0159924","7","2","7","6","5","false"
+"rl","finished_review_required","39.14525645100366","0.0090608","3","1","7","5","5","true"
+"rsrl","finished_review_required","38.09809360499639","0.0094704","3","1","7","6","5","true"
