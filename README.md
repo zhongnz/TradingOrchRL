@@ -1,4 +1,20 @@
-# Hedge fund demo (v0.6 meeting demonstrator)
+# TradingOrchRL
+
+## Adaptive verification pilot
+
+Can an additional audit by the same model correct financial research errors?
+Across five Finance Agent v2.1 development questions, the original audit
+corrected one answer and a revised prompt corrected none. The study stopped
+before controller training. See the [protocol, trace investigation and limitations](experiments/adaptive_verification/README.md)
+and [20 run-level measurements](experiments/adaptive_verification/pilot_metrics.csv).
+
+Reproduce the published totals offline with Python 3.11+ (no API keys):
+
+```bash
+python3 experiments/adaptive_verification/compare.py --published
+```
+
+## Hedge fund demo (v0.6 meeting demonstrator)
 
 For a consolidated four-policy comparison, run `streamlit run apps/meeting.py --server.address 127.0.0.1`. See [final meeting guide](docs/24_final_meeting.md) for offline convergence benchmarking, matched native execution, and rehearsal.
 
@@ -39,7 +55,7 @@ Bounded LLM task planning, dynamic dependency graph, native analyst delegation a
     pip install -e ".[test,gym,workbench]"
     streamlit run apps/intelligent_workbench.py --server.address 127.0.0.1
 
-# TradingOrchRL
+## Research platform
 
 **Risk-sensitive allocation of intelligence in agentic financial systems.**
 
