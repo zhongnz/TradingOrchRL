@@ -3,10 +3,13 @@
 ## Adaptive verification pilot
 
 Can an additional audit by the same model correct financial research errors?
-Across five Finance Agent v2.1 development questions, the original audit
-corrected one answer and a revised prompt corrected none. The study stopped
-before controller training. See the [protocol, trace investigation and limitations](experiments/adaptive_verification/README.md)
-and [20 run-level measurements](experiments/adaptive_verification/pilot_metrics.csv).
+Across five Finance Agent v2.1 development questions, native research passed
+0/5, the original audit passed 1/5 and a revised audit passed 0/5.
+With manually selected primary disclosures, the same model passed **3/5**
+(40/47 rubric items) without additional retrieval. This was a diagnostic
+on known questions, not a held-out evaluation. Controller training remains
+paused. See the [protocol, findings and limitations](experiments/adaptive_verification/README.md)
+and [25 run-level measurements](experiments/adaptive_verification/pilot_metrics.csv).
 
 Reproduce the published totals offline with Python 3.11+ (no API keys):
 

@@ -8,16 +8,19 @@ the Python 0.7.1 frozen-evidence adapter. No trading or optimisation in this pil
 Run `python3 experiments/adaptive_verification/compare.py --published`
 from the repository root. Python 3.11+ is sufficient; this reads only
 [pilot_metrics.csv](pilot_metrics.csv) and makes no network calls. Each of the
-five questions has four rows: native research (A), targeted verification (B),
-independent repeat (C), and revised verification of the same A draft (B2).
-There are five development questions, not 20 independent observations.
+five questions has five rows: native research (A), targeted verification (B),
+independent repeat (C), revised verification of the same A draft (B2), and
+standalone research with selected primary disclosures (D).
+There are five development questions, not 25 independent observations.
 
 `loss` is 1 for an incorrect or incomplete answer. `api_usd` is the model
 equivalent for that row alone; add A once to B or B2 for the full policy.
 `duration_ms` is turn time, `credits` is the change in the Tauric data pool,
 and `tokens` is input plus output. `tool_failures` counts failed calls,
 `filing_reads` counts section attempts, and `empty_filing_reads` counts
-completed section calls returning zero characters. No question text, model
+completed section calls returning zero characters. `data_calls` counts all
+data-tool attempts, not calculator calls or data credits. `passed` and `items`
+are the unweighted count of satisfied and total rubric criteria. No question text, model
 answers, rubrics, account identifiers or filing payloads are in the CSV.
 It reproduces the comparison, not independent regrading. With the private
 records, `python3 compare.py --export-csv new.csv` in this directory checks
@@ -312,3 +315,82 @@ turn time vs A+B $0.121942 and 558.826 s. B2 alone added $0.055196, 326.072 s,
 1,001,723 tokens and 40 data credits. All 20 executions together: $0.242751
 equivalent, 4,080,799 tokens, 137 run credits plus 30 source-check credits.
 The figures are standardised estimates, not an incremental subscription bill.
+
+## Phase 1D — privileged evidence
+
+Frozen before D on 2026-12-16. Can Luna answer the same development questions
+with selected primary disclosures already in context? One **standalone** D per
+question in pilot order, unchanged CLI/model/effort, isolation, guard and
+grading. No draft, previous responses, rubric, answer key, researcher-supplied
+calculations or retries. The same instruction permits calculation and prohibits
+outside research. This is a prompt constraint, not a tool sandbox: report data
+calls and pool deltas, and qualify any retrieval. Manual selection after
+examining errors can cue the model. This is neither a held-out evaluation nor
+a deployable policy; costs exclude evidence preparation.
+
+Primary endpoint: questions passing every criterion. Secondary: unweighted
+items passed per question, with the original tolerances. Grading is unblinded.
+Decision gates, not significance tests: **4–5** prioritize evidence discovery
+and integration; **2–3** investigate mixed failure modes; **0–1** evidence
+alone insufficient, investigate accounting and calculation reliability.
+No controller training or sample expansion in this phase.
+
+`EXCERPTS` in `collect.py` specifies half-open character spans. Reuse the
+Phase 1C 10-K text for Q4, Q11 and Pfizer. For Q6 use the first financial
+statements page of each 10-K from the same provider. Two additional primary
+documents come from the Alea Institute KL3M EDGAR archives (CC BY 4.0;
+zero-based shard/group/row, normalized text decoded with
+[KL3M](https://huggingface.co/alea-institute/kl3m-004-128k-cased/tree/363c3cef8c9f09bceb3d090c96ed1f40bcd78b55)):
+
+- [Kraft Heinz Exhibit 99.1](https://www.sec.gov/Archives/edgar/data/1637459/000163745925000006/ex991-erq42024.htm),
+  [8-K archive](https://huggingface.co/datasets/alea-institute/kl3m-data-edgar-8-k/tree/5ba29a27ca3d894b19abeb2f33726037a33ceb01),
+  96/31/808. Decoded text matches the archive's extraction SHA-256.
+- [Seagen FY2022](https://www.sec.gov/Archives/edgar/data/1060736/000106073623000009/sgen-20221231.htm),
+  [10-K archive](https://huggingface.co/datasets/alea-institute/kl3m-data-edgar-10-k/tree/eccf36c61e4c94f7950ef5797b8b7ad7532ad2cb),
+  46/2/614. Pre-acquisition pipeline tables supplement Pfizer. The decoded
+  report hash differs from the pre-normalization archive hash; use decoded
+  SHA-256 `a428d385a2b25546cc703ea2611f27dfb2e7ef2a9b51459749a0386310708773`.
+
+Keep these four local sources as `results/phase1d/sources/SYMBOL-accession.json`
+with `accession`, `text`, `sha256` (UTF-8 decoded text). Running
+`python3 collect.py --prepare-evidence` freezes all prompts in `results/phase1d/packets.json`
+before any execution. Pinned file SHA-256:
+`60dc864393904248d02af6de3894666d94b6b8c25f57e2b5838737d8ac6906c6`.
+Run `python3 collect.py --question 6 --run D` and repeat in order for 4,
+11, 17, 22. Keep local D grades in the B2 format under `results/phase1d/Q<number>/`.
+
+### Phase 1D results (2026-12-16)
+
+**3/5 all-pass, 40/47 items: mixed bottlenecks.** On the same five questions,
+A passed 0/5 (5/47 items), B 1/5 (12/47), C 0/5 (9/47), B2 0/5 (10/47).
+These are unweighted criterion counts, not 47 independent observations.
+
+- **Q6, 8/8:** correct opening and closing inventories and actual fiscal days.
+  The 34.3-day advantage is correct at the displayed precision.
+- **Q4, 4/4:** used both full-precision endpoints; 32.82% vs 15.67%, 1,715 bp.
+- **Q11, 4/8:** got both fixed charges and Walmart's numerator and ratio.
+  Used Target's $2,529m D&A line excluding depreciation in cost of sales,
+  despite the $2,981m total in the supplied cash flows. This reversed the
+  ranking: Walmart ahead by 0.38× instead of Target ahead by 0.12×.
+- **Q17, 14/14:** with the actual exhibit, the full signed bridge, both
+  margins and the 0.4217 percentage point difference (42.17 bp) all passed.
+- **Q22, 10/13:** identified all six impairment amounts and types, but marked
+  B7H4V as Seagen in the table then omitted it from the subtotal. The pipeline
+  uses the name SGN-B7H4V. Used rounded $2,900m instead of summing to $2,946m;
+  reported $600m / 20.69% instead of $1,600m / 54.31%. The third missed item
+  is disputed: zero change inferred from rounded technology figures versus
+  the key's −$50m, which Pfizer establishes only for the broader category.
+  This does not affect all-pass status.
+
+All five sessions were distinct from each other and all prior runs. The only
+tools observed were 12 successful calculator calls, with no data calls or
+run credits. D: 250,176 tokens, 111.418 s summed turn time, $0.01260664
+model equivalent. Evidence preparation used eight additional Tauric credits
+(167 to 175 used) outside the runs, plus archive access and manual selection.
+All 25 executions: 4,330,975 tokens and $0.25535750 model equivalent.
+
+Replay all 25 from private traces with `python3 compare.py --phase1d` from this
+directory, or use `--published` for the numeric results only. Keep training paused: test
+whether ordinary retrieval can surface the necessary disclosures and whether
+answers reconcile competing statement rows and itemized totals. D changes both
+evidence and instructions; it cannot isolate a causal retrieval effect.
