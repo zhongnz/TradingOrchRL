@@ -12,27 +12,27 @@
   <a class="brand" href="../index.html">TradingOrchRL<small>Selective escalation study</small></a>
   <nav class="toplinks" aria-label="Research links">
     <a href="../research.html">Monograph</a>
-    <a href="https://github.com/zhongnz/TradingOrchRL/tree/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation">Study files ↗</a>
+    <a href="https://github.com/zhongnz/TradingOrchRL/tree/main/experiments/adaptive_verification/escalation">Study files ↗</a>
   </nav>
 </header>
 <main class="narrative-home">
   <div class="kicker">Recorded research · 30 questions · 12 issuers · 3 held-out folds</div>
   <h1>Which financial answers need review?</h1>
-  <p class="lede">A simple rule caught all eight failures while releasing two thirds of the drafts. It withheld an answer whenever a tool failed or a filing read returned no text.</p>
+  <p class="lede">Can four execution metrics guide review decisions as effectively as an LLM that reads the draft? We compared three approaches on the same financial questions.</p>
   <div class="home-evidence">
-    <span><strong>20 of 30</strong> drafts released automatically</span>
-    <span><strong>8 of 10</strong> withheld drafts failed grading</span>
-    <span><strong>0 of 20</strong> released drafts failed grading</span>
+    <span><strong>Reinforcement learning</strong> Gradient-based optimisation of a one-step policy.</span>
+    <span><strong>Evolutionary optimisation</strong> Population-based search over the same five parameters.</span>
+    <span><strong>Risk-aware LLM</strong> Semantic judgement using the question, draft and execution metrics.</span>
   </div>
+  <p>RL and evolutionary optimisation made identical decisions across all 30 drafts and three settings. At the primary setting, each caught seven of eight failures and withheld three correct drafts. The LLM caught six failures and withheld five correct drafts.</p>
   <div class="example-check">
     <strong>Seven failures were explicit abstentions.</strong>
-    <p>Only one draft reported a wrong number. It concerned Broadcom’s raw materials inventory.
-    Every failure involved a visible tool or retrieval problem. This sample does not tell us how well the controllers detect a plausible but wrong number when the tools appear to work.</p>
+    <p>All three approaches withheld the one wrong number, Broadcom’s raw materials inventory. Every failure involved a tool or retrieval problem, but so did two correct drafts. This sample cannot tell us how well the controllers detect a plausible but wrong number when the tools appear to work.</p>
   </div>
   <section>
     <h2>Withholding is not correction</h2>
     <p>In a separate five-question pilot, an additional TradingAgents workflow raised model-equivalent cost by 80.48% without changing which answers passed. Here we ask a different question: what should be released without review?</p>
-    <p>TradingAgents 1.0.3 with GPT-6 Luna Medium produced one draft per question. All six direct lookups and twelve calculations passed. Four of twelve footnote questions passed. The numerical policies were trained on other issuers only. The semantic controller judged each draft independently at each of three risk settings.</p>
+    <p>TradingAgents 1.0.3 with GPT-6 Luna Medium produced one draft per question. All six direct lookups and twelve calculations passed. Four of twelve footnote questions passed. The numerical policies trained on other issuers only, using failed tool calls, filing attempts, empty filing reads and total tokens. The LLM judged each draft independently at each risk setting.</p>
     <p>These are simulated release decisions. No human reviews took place, and we give no credit for correcting an escalated answer.</p>
   </section>
   <section>
@@ -41,23 +41,25 @@
     <div class="table-wrap" role="region" aria-label="Policy results, scroll horizontally for all columns" tabindex="0">
       <table>
         <caption>Thirty held-out drafts, review-to-error cost ratio 0.20</caption>
-        <thead><tr><th scope="col">Policy</th><th scope="col">Released</th><th scope="col">Failures released</th><th scope="col">Mean objective</th></tr></thead>
+        <thead><tr><th scope="col">Policy</th><th scope="col">Released</th><th scope="col">Escalated</th><th scope="col">Failures caught</th><th scope="col">Correct drafts withheld</th><th scope="col">Mean objective</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Accept all</th><td>30</td><td>8</td><td>$0.015127</td></tr>
-          <tr><th scope="row">Withhold all</th><td>0</td><td>0</td><td>$0.012727</td></tr>
-          <tr><th scope="row">Random, expected</th><td>15</td><td>4</td><td>$0.013927</td></tr>
-          <tr><th scope="row">Failed tool or empty read</th><td>20</td><td>0</td><td><strong>$0.007926</strong></td></tr>
-          <tr><th scope="row">Luna text judgement</th><td>19</td><td>2</td><td>$0.011096</td></tr>
-          <tr><th scope="row">Gradient, evolution and grid (each)</th><td>20</td><td>1</td><td>$0.009127</td></tr>
-          <tr><th scope="row">Supervised logistic regression</th><td>21</td><td>1</td><td>$0.008887</td></tr>
-          <tr><th scope="row">Hindsight only</th><td>22</td><td>0</td><td>$0.007446</td></tr>
+          <tr><th scope="rowgroup" colspan="6">Three approaches</th></tr>
+          <tr><th scope="row">Reinforcement learning</th><td>20</td><td>10</td><td>7</td><td>3</td><td>$0.009127</td></tr>
+          <tr><th scope="row">Evolutionary optimisation</th><td>20</td><td>10</td><td>7</td><td>3</td><td>$0.009127</td></tr>
+          <tr><th scope="row">Risk-aware LLM</th><td>19</td><td>11</td><td>6</td><td>5</td><td>$0.011096</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" colspan="6">Reference benchmarks</th></tr>
+          <tr><th scope="row">Always Accept</th><td>30</td><td>0</td><td>0</td><td>0</td><td>$0.015127</td></tr>
+          <tr><th scope="row">Always Escalate</th><td>0</td><td>30</td><td>8</td><td>22</td><td>$0.012727</td></tr>
+          <tr><th scope="row">Oracle (hindsight)</th><td>22</td><td>8</td><td>8</td><td>0</td><td>$0.007446</td></tr>
         </tbody>
       </table>
     </div>
-    <p>The fixed rule had the lowest objective of the deployable policies at all three settings. Gradient and evolutionary optimization made identical decisions throughout. At the primary setting the two failures released by the semantic controller were both abstentions.</p>
+    <p>At the primary setting, the numerical approaches had a 17.7% lower mean objective than the LLM, including its inference cost. At the least risk-averse setting (0.40), the LLM released one failure instead of two, but released three fewer drafts.</p>
     <figure>
-      <a href="https://raw.githubusercontent.com/zhongnz/TradingOrchRL/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation/risk_coverage.png">
-        <img style="width:100%;height:auto" src="https://raw.githubusercontent.com/zhongnz/TradingOrchRL/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation/risk_coverage.png" alt="Open full-size risk and coverage plot. At ratio 0.10 the numerical models released 19 passing drafts; the fixed rule released 20 passing drafts at every setting.">
+      <a href="risk_coverage.png">
+        <img style="width:100%;height:auto" src="risk_coverage.png" alt="Open full-size plot. RL and evolutionary optimisation coincide. At the primary setting one of their 20 releases failed, compared with two of 19 for the LLM.">
       </a>
       <figcaption>Coverage is the fraction released. Selective risk is the failure rate among those releases. It is undefined when nothing is released. The oracle uses the answers in hindsight.</figcaption>
     </figure>
@@ -66,7 +68,11 @@
     <h2>Measured use and assumed costs</h2>
     <p>The 30 research runs used $0.16579 in API-equivalent model resources. All 90 semantic decisions added $0.04785. These are subscription usage estimates, not invoices. The hypothetical review cost of $0.007200484 is the pilot’s average additional audit cost, not a human labor estimate.</p>
     <p>The study uses one run per question and only 12 independent issuer groups. The 43 earlier attempts were excluded. This is exploratory evidence about retrieval failures, not evidence that automatic release is safe for investment decisions.</p>
-    <a class="start-reading" href="https://github.com/zhongnz/TradingOrchRL/tree/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation#replay">Reproduce the study offline →</a>
+    <details>
+      <summary>Supplementary comparisons and reporting scope</summary>
+      <p>The three-way focus was chosen after collection. Four other comparisons remain in the original results. At the primary setting, the rule based on failed tools or empty reads caught eight failures and withheld two correct drafts. Its mean objective ($0.007926) was lower than all three approaches. Supervised logistic regression scored $0.008887, grid search $0.009127 and random escalation $0.013927 in expectation.</p>
+    </details>
+    <a class="start-reading" href="https://github.com/zhongnz/TradingOrchRL/tree/main/experiments/adaptive_verification/escalation#replay">Reproduce the study offline →</a>
     <p><a href="https://github.com/zhongnz/TradingOrchRL/blob/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation/policy_results.csv">All policy results</a> · <a href="https://github.com/zhongnz/TradingOrchRL/tree/a2b57ad/experiments/adaptive_verification/escalation">Pre-run protocol and SEC sources</a></p>
   </section>
   <footer class="footer"><a href="../index.html">TradingOrchRL home</a> · Research prototype · No live trading</footer>
