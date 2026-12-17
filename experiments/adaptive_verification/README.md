@@ -1,4 +1,12 @@
-# Adaptive verification — pilot protocol
+# Adaptive verification
+
+The [numerical A/B pilot](simple_benchmark/README.md) tested five new questions
+with Luna Medium. Both arms passed the same four questions. Verification added
+80.48% in model-equivalent cost with no corrections, so the predeclared rule
+paused expansion and training. Replay with `python3 experiments/adaptive_verification/compare.py --simple --published`
+from the repository root.
+
+## Earlier Finance Agent stress test (33 attempts)
 
 Frozen before the first Q6 run, 2026-12-16. This is a separate experiment from
 the Python 0.7.1 frozen-evidence adapter. No trading or optimisation in this pilot.

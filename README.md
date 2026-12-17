@@ -2,6 +2,14 @@
 
 ## Adaptive verification pilot
 
+On the [five-question numerical benchmark](experiments/adaptive_verification/simple_benchmark/README.md),
+TradingAgents with Luna Medium passed **4/5 before and after verification**.
+Audits increased model-equivalent cost by 80.48% and corrected no errors.
+Even a controller with hindsight could not improve on accepting every draft.
+Expansion and training are paused under the frozen pilot rule.
+
+### Earlier stress test (33 attempts)
+
 Can an additional audit by the same model correct financial research errors?
 Across five Finance Agent v2.1 development questions, native research passed
 0/5, the original audit passed 1/5 and a revised audit passed 0/5.
@@ -21,6 +29,7 @@ estimated model cost.
 Reproduce the published totals offline with Python 3.11+ (no API keys):
 
 ```bash
+python3 experiments/adaptive_verification/compare.py --simple --published
 python3 experiments/adaptive_verification/compare.py --published
 python3 experiments/adaptive_verification/compare.py --published --phase1e
 python3 experiments/adaptive_verification/compare.py --published --phase1f

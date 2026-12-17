@@ -289,6 +289,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase1c", action="store_true", help="Include revised audits")
     phase = parser.add_mutually_exclusive_group()
+    phase.add_argument("--simple", action="store_true", help="Grade and evaluate the separate numerical pilot")
     phase.add_argument("--phase1f", action="store_true", help="Compare native Luna medium and max")
     phase.add_argument("--phase1e", action="store_true", help="Compare native Tauric and Luna on graded pairs")
     mode = parser.add_mutually_exclusive_group()
@@ -297,6 +298,12 @@ def main():
     mode.add_argument("--export-csv", type=Path, help="Export the original 25 measurements to a new CSV")
     mode.add_argument("--export-native-csv", type=Path, help="Export native E/F attempts to a new CSV")
     args = parser.parse_args()
+    if args.simple:
+        if args.phase1c or args.phase1d or args.export_csv or args.export_native_csv:
+            parser.error("Use --simple alone or with --published")
+        from simple_benchmark.evaluate import evaluate
+        evaluate(args.published)
+        return
     if args.phase1e or args.phase1f:
         if args.phase1c or args.phase1d or args.export_csv or args.export_native_csv:
             parser.error("Use --phase1e or --phase1f alone or with --published")

@@ -1,4 +1,4 @@
-"""Five-question feasibility pilot. Default: read-only preflight. Never retries an arm."""
+"""Native research collection. Default: read-only preflight. Never retries an arm."""
 import argparse
 import csv
 import hashlib
@@ -16,6 +16,11 @@ SHA = "06be6a898f083132ffd1e16d2c20263c36e855084c91f19fdfc601cf6811f3be"
 URL = f"https://huggingface.co/datasets/vals-ai/finance_agent/resolve/{REV}/questions.csv"
 HOME = Path(os.environ.get("TRADINGAGENTS_HOME", "~/.tauric/tradingagents")).expanduser()
 RESULTS = Path(__file__).resolve().parent / "results"
+SIMPLE = RESULTS.parent / "simple_benchmark"
+PRIVATE = RESULTS.parent / "private"
+SIMPLE_SHA = "7778e35f794c9803fab88dc45e2c48ce30fa6908bc4b02f96b4852b49fe9aa2a"
+ESCALATION = RESULTS.parent / "escalation"
+ESCALATION_SHA = "36968244043243c4b2e9928e9109dfd1b0302cbf9f320d01604116fcd1c391e8"
 PILOT = (6, 4, 11, 17, 22)
 MODEL = "chatgpt/gpt-6-luna"
 TAURIC_MODEL = "tauric/tauric"
@@ -320,23 +325,191 @@ def previous(qid, arms):
     return sessions, estimate
 
 
+def simple_inputs():
+    """Only the public protocol and questions are needed to construct model inputs."""
+    raw = (SIMPLE / "protocol.json").read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == SIMPLE_SHA, "Simple protocol changed")
+    spec = json.loads(raw)
+    data = (SIMPLE / "questions.jsonl").read_bytes()
+    require(hashlib.sha256(data).hexdigest() == spec["questions_sha256"], "Questions changed")
+    require(hashlib.sha256(AUDIT.encode()).hexdigest() == spec["audit_sha256"], "Audit changed")
+    questions = [json.loads(line) for line in data.splitlines()]
+    require([q["id"] for q in questions] == spec["order"] and spec["model"] == MODEL,
+            "Unexpected simple benchmark configuration")
+    spec["checksum"] = SIMPLE_SHA
+    return spec, questions
+
+
+def escalation_inputs():
+    from collections import Counter
+    pilot, _ = simple_inputs()
+    raw = (ESCALATION / "protocol.json").read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == ESCALATION_SHA, "Escalation protocol changed")
+    spec = pilot | json.loads(raw)
+    spec["checksum"] = ESCALATION_SHA
+    data = (ESCALATION / "questions.jsonl").read_bytes()
+    require(spec["inherit_sha256"] == SIMPLE_SHA and
+            hashlib.sha256(data).hexdigest() == spec["questions_sha256"], "Freeze mismatch")
+    qs = [json.loads(line) for line in data.splitlines()]
+    spec["order"] = [f"E{i:02d}" for i in range(1, 31)]
+    require([q["id"] for q in qs] == spec["order"] and len({q["ticker"] for q in qs}) == 12,
+            "Unexpected issuer groups or question order")
+    for fold in spec["folds"]:
+        group = [q for q in qs if q["fold"] == fold]
+        require(len({q["ticker"] for q in group}) == 4 and
+                Counter(q["type"] for q in group) == dict(retrieval=2, calculation=4, footnote=4),
+                "Unexpected fold composition")
+    return spec, qs
+
+
+def simple_prompt(spec, q, draft=None):
+    question = q["question"] + "\n\n" + spec["suffix"].format(**q)
+    if draft is None:
+        return question
+    if not draft.get("answer", "").strip():
+        return spec["recovery"] + question
+    return AUDIT + json.dumps(dict(question=question, draft=draft["answer"],
+                                  citations=draft.get("sources", [])))
+
+
+def simple_record(rows, code, prompt):
+    """Derive operational data only. A capped but delivered answer is still graded."""
+    report = analyse(rows, code)
+    events = [r["event"] for r in rows]
+    require([e["question"] for e in events if e["type"] == "turn.started"] == [prompt],
+            "Simple prompt mismatch")
+    completed = [e for e in events if e["type"] == "turn.completed"]
+    require(len(completed) <= 1, "Duplicate turn")
+    result = completed[0] if completed else {}
+    calls = [e for e in events if e["type"] == "tool.called"]
+    sections = {e["call"] for e in calls if e["name"] == "filing_section"}
+    report.update(
+        prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
+        delivered=bool(result.get("answer", "").strip()),
+        empty_filing_reads=sum(e["type"] == "tool.completed" and e["call"] in sections
+                               and e["summary"] == "0 characters" for e in events),
+        data_calls=sum(e["kind"] == "data" for e in calls),
+        specialists=sum(r["event"]["type"] == "agent.started" and bool(r.get("parent"))
+                        for r in rows),
+        step_caps=report["notices"].count("cap_steps"),
+        token_caps=report["notices"].count("cap_tokens"))
+    # A failed turn can still have accounted model steps. Never invent zero cost.
+    if not completed:
+        charges = [e[k] for e in events if e["type"] == "model.step.completed"
+                   for k in ("usage", "setAside") if k in e]
+        if charges:
+            report["usage"] = {k: sum(c.get(k, 0) for c in charges) for k in (
+                "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "reasoningTokens")}
+            report["api_usd_estimate"] = sum(map(api_usd, charges))
+            report["flags"].remove("usage")
+    return report, result
+
+
+def simple_options(spec):
+    return ["--model", spec["model"], "--reasoning", spec["reasoning"],
+            "--limit", f"question.tokens={spec['question_tokens']}", "--json"]
+
+
+def validate_simple(spec, qid, arm, rows, summary, prompt, sessions):
+    label = f"{qid} {arm}"
+    report, result = simple_record(rows, summary["exit_code"], prompt)
+    require(report.items() <= summary.items() and summary["question_id"] == qid
+            and summary["arm"] == arm and summary["protocol"] == spec["checksum"]
+            and summary["version"] == spec["version"] and summary["options"] == simple_options(spec),
+            f"Configuration or trace mismatch: {label}")
+    require(report["session"] and report["session"] not in sessions, f"Reused session: {label}")
+    sessions.add(report["session"])
+    before, after = summary["data_before"], summary["data_after"]
+    require(before["resets_at"] == after["resets_at"] and before["used"] <= after["used"],
+            f"Review credit interval: {label}")
+    require(not set(report["flags"]) - {"cap", "no_answer", "incomplete", "capability_or_output"}
+            and not set(report["notices"]) & {"capability_unavailable", "memory_failed"}
+            and report["api_usd_estimate"] is not None,
+            f"Stop for infrastructure or accounting review: {label} {report['flags']}")
+    return result
+
+
+def prior_sessions(escalation):
+    paths = list(RESULTS.glob("**/Q*/*.summary.json"))
+    if escalation:
+        paths.extend((PRIVATE / "traces").glob("Q*/*.summary.json"))
+    return {json.loads(p.read_text())["session"] for p in paths}
+
+
+def collect_simple(escalation=False):
+    """Resume only at the first unstarted arm. Never repeat an existing trace."""
+    import time
+    spec, questions = escalation_inputs() if escalation else simple_inputs()
+    directory = PRIVATE / "escalation" if escalation else PRIVATE
+    # Check the freeze before spending credits. Only the evaluator parses the key.
+    key = directory / "ground_truth.jsonl"
+    require(key.is_file(), "Missing frozen reference file; use compare.py --simple --published for replay")
+    with key.open("rb") as stream:
+        require(hashlib.file_digest(stream, "sha256").hexdigest() == spec["ground_truth_sha256"],
+                "Ground truth changed")
+    root = directory / "traces"
+    env = dict(os.environ, TRADINGAGENTS_SYNC="off", TRADINGAGENTS_NO_UPDATE_CHECK="1")
+    version = subprocess.check_output(["tradingagents", "--version"], text=True, env=env).strip()
+    require(version == spec["version"], "Unexpected CLI version")
+    sessions = prior_sessions(escalation)
+    spent = 0
+    for q in questions:
+        qid, draft = q["id"], None
+        out = root / qid
+        out.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for arm in spec["arms"]:
+            prompt = simple_prompt(spec, q, draft)
+            path = out / f"{arm}.summary.json"
+            if not path.exists():
+                require(not (out / f"{arm}.jsonl").exists(), f"Unresolved trace: {qid} {arm}")
+                require(spent + 1.50 <= spec["budget_usd"] - spec["reserve_usd"], "Check budget")
+                check_home()
+                before = data_pool()
+                require(before["allowance"] - before["used"] - before["held"] >= spec["data_headroom"],
+                        "Low data credits")
+                options = simple_options(spec)
+                print(qid, arm, "starting", flush=True)
+                start = time.monotonic()
+                with (out / f"{arm}.jsonl").open("x") as log, (out / f"{arm}.stderr").open("x") as err:
+                    proc = subprocess.run(["tradingagents", *options, "-p", prompt], env=env,
+                                          stdin=subprocess.DEVNULL, stdout=log, stderr=err)
+                elapsed = round(1000 * (time.monotonic() - start))
+                summary, _ = simple_record(trace(out, arm), proc.returncode, prompt)
+                summary.update(question_id=qid, arm=arm, version=version, options=options,
+                               protocol=spec["checksum"], data_before=before, data_after=data_pool(),
+                               wall_ms=elapsed, recovery=arm == "B" and not draft.get("answer", "").strip())
+                save(out, path.name, summary)
+                check_home()
+            summary = json.loads(path.read_text())
+            draft = validate_simple(spec, qid, arm, trace(out, arm), summary, prompt, sessions)
+            spent += summary["api_usd_estimate"]
+            print(qid, arm, "delivered", summary["delivered"], "flags", summary["flags"],
+                  "cumulative USD equivalent", round(spent, 8), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--question", type=int, choices=PILOT, default=6)
+    parser.add_argument("--question", type=int, choices=PILOT)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--simple", action="store_true", help="Collect the frozen five-question A/B pilot")
+    mode.add_argument("--escalation", action="store_true", help="Collect the 30 frozen A-only releases")
     mode.add_argument("--run", choices=("A", "B", "C", "B2", "D", "E", "F"))
     mode.add_argument("--prepare-evidence", action="store_true")
     mode.add_argument("--grade", action="store_true")
     mode.add_argument("--check-sources", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
+    if args.simple or args.escalation:
+        require(args.question is None, "Frozen order; omit --question")
+        collect_simple(args.escalation)
+        return
     if args.prepare_evidence:
         prepare_evidence()
         return
     if args.check_sources:
         check_sources()
         return
-    qid = args.question
+    qid = args.question or PILOT[0]
     out = RESULTS / f"Q{qid}"
     if args.grade:
         previous(qid, "ABC")
