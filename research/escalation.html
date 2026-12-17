@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="research.css">
 </head>
 <body class="monograph">
+<a class="skip" href="#main">Skip to content</a>
 <header>
   <a class="brand" href="../index.html">TradingOrchRL<small>Selective escalation study</small></a>
   <nav class="toplinks" aria-label="Research links">
@@ -15,10 +16,11 @@
     <a href="https://github.com/zhongnz/TradingOrchRL/tree/main/experiments/adaptive_verification/escalation">Study files ↗</a>
   </nav>
 </header>
-<main class="narrative-home">
+<main class="narrative-home" id="main">
   <div class="kicker">Recorded research · 30 questions · 12 issuers · 3 held-out folds</div>
   <h1>Which financial answers need review?</h1>
   <p class="lede">Can four execution metrics guide review decisions as effectively as an LLM that reads the draft? We compared three approaches on the same financial questions.</p>
+  <nav class="localtoc" aria-label="Study contents"><a href="#mathematics">Mathematical framework</a><a href="#methods">Three methods</a><a href="#worked-result">17.7% calculation</a><a href="#results">Results</a></nav>
   <div class="home-evidence">
     <span><strong>Reinforcement learning</strong> Gradient-based optimisation of a one-step policy.</span>
     <span><strong>Evolutionary optimisation</strong> Population-based search over the same five parameters.</span>
@@ -35,7 +37,92 @@
     <p>TradingAgents 1.0.3 with GPT-6 Luna Medium produced one draft per question. All six direct lookups and twelve calculations passed. Four of twelve footnote questions passed. The numerical policies trained on other issuers only, using failed tool calls, filing attempts, empty filing reads and total tokens. The LLM judged each draft independently at each risk setting.</p>
     <p>These are simulated release decisions. No human reviews took place, and we give no credit for correcting an escalated answer.</p>
   </section>
-  <section>
+  <section id="mathematics">
+    <div class="kicker">Mathematical framework · One decision per draft</div>
+    <h2>How the controller works, mathematically</h2>
+    <p class="lesson-lead">We do not train the financial research model. We train a small decision policy outside TradingAgents: release an answer now, or withhold it for review. The financial answer is already written when this decision is made.</p>
+    <div class="flow" aria-label="Research workflow"><b>TradingAgents<br>question → draft</b><span aria-hidden="true">→</span><b>Extract state<br>four trace features</b><span aria-hidden="true">→</span><b>Controller<br>accept or escalate</b></div>
+    <p>This is a one-step contextual-bandit problem with observed training labels, not the sequential acquisition and CVaR model in the <a href="02-mathematics.html">earlier mathematical chapter</a>. There is no transition model, simulated portfolio return or tail-loss term in this study.</p>
+
+    <h3 id="state">1. What the controller observes</h3>
+    <p>For draft <i>i</i>, the numerical state is <i>s</i><sub>i</sub> = (<i>f</i><sub>i</sub>, <i>r</i><sub>i</sub>, <i>e</i><sub>i</sub>, <i>n</i><sub>i</sub>). Every feature is measured before the release decision, from the initial research trace only.</p>
+    <div class="table-wrap" role="region" aria-label="State features and recorded example" tabindex="0"><table>
+      <caption>Recorded example: E28, Broadcom raw materials inventory</caption>
+      <thead><tr><th scope="col">Symbol</th><th scope="col">Definition</th><th scope="col">E28</th></tr></thead>
+      <tbody><tr><th scope="row">f</th><td>Number of failed tool calls</td><td>1</td></tr><tr><th scope="row">r</th><td>Number of filing-section retrieval attempts</td><td>8</td></tr><tr><th scope="row">e</th><td>Number of successful but empty filing reads</td><td>1</td></tr><tr><th scope="row">n</th><td>Total input + output tokens (cached and reasoning tokens are not added again)</td><td>194,392</td></tr></tbody>
+    </table></div>
+    <p>E28 ultimately contained an incorrect number. That fact is known to the evaluator, not to the controller deciding whether to release it. Tool failures and token counts are possible warning signals, not proof of an incorrect answer.</p>
+    <p>For each training fold, standardise each feature using its training mean μ<sub>j</sub> and population standard deviation σ<sub>j</sub>. Apply that same transformation to its held-out fold. If σ<sub>j</sub> = 0, the transformed column is zero.</p>
+    <div class="eq" id="eq-state" role="group" aria-label="Standardised feature equals feature minus training mean divided by training standard deviation">z<sub>ij</sub> = (s<sub>ij</sub> − μ<sub>j</sub>) / σ<sub>j</sub> <a class="eqno" href="#eq-state">(1)</a></div>
+    <p>This puts large token counts and small tool counts on comparable scales. The LLM controller instead reads the question, draft and raw trace counts.</p>
+
+    <h3 id="objective">2. What we minimise</h3>
+    <div class="table-wrap" role="region" aria-label="Objective notation" tabindex="0"><table>
+      <thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>
+      <tr><th scope="row">a<sub>i</sub></th><td>0 = accept and release; 1 = escalate and withhold</td></tr>
+      <tr><th scope="row">L<sub>i</sub></th><td>0 = passes the frozen numerical grading criteria; 1 = wrong or missing numerical answer, including explicit UNAVAILABLE</td></tr>
+      <tr><th scope="row">C<sub>A,i</sub></th><td>Measured API-equivalent cost of initial research, incurred regardless of action</td></tr>
+      <tr><th scope="row">C<sub>D,i</sub></th><td>Decision-controller model cost (zero additional model inference for numerical policies)</td></tr>
+      <tr><th scope="row">c<sub>R</sub></th><td>Assumed cost of one review: $0.007200484</td></tr>
+      <tr><th scope="row">λ</th><td>Assumed penalty in dollars per released failure; not a realised financial loss</td></tr>
+      <tr><th scope="row">N</th><td>Number of evaluated drafts (30 for pooled held-out results)</td></tr>
+      </tbody></table></div>
+    <div class="math-equation" id="eq-objective" role="group" aria-label="Mean cost plus review expense plus penalty for released failures"><div class="math-scroll">
+      <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>J</mi><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mrow><mo>[</mo><msub><mi>C</mi><mrow><mi>A</mi><mo>,</mo><mi>i</mi></mrow></msub><mo>+</mo><msub><mi>C</mi><mrow><mi>D</mi><mo>,</mo><mi>i</mi></mrow></msub><mo>+</mo><msub><mi>a</mi><mi>i</mi></msub><msub><mi>c</mi><mi>R</mi></msub><mo>+</mo><mi>λ</mi><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>a</mi><mi>i</mi></msub><mo>)</mo><msub><mi>L</mi><mi>i</mi></msub><mo>]</mo></mrow></math></div><a class="eqno" href="#eq-objective">(2)</a></div>
+    <div class="objective-explainer"><article><small>Research and controller</small><strong>C<sub>A</sub> + C<sub>D</sub></strong><p>Cost already incurred by the time the decision is made.</p></article><article><small>Review burden</small><strong>a c<sub>R</sub></strong><p>Charged only when the draft is withheld.</p></article><article><small>Released failure</small><strong>λ(1 − a)L</strong><p>Charged only when a failing draft is automatically released.</p></article></div>
+    <p>Lower is better. Withholding avoids the release penalty because the draft is not released, not because the answer is corrected. No analyst review or replacement answer was observed. Missing drafts are withheld by every method.</p>
+    <h4>Where the decision threshold comes from</h4>
+    <p>Let p = P(L = 1 | available information), the unknown probability of a failing draft. After dropping research and controller costs that are common to the two actions, accepting costs λp in expectation, while escalating costs c<sub>R</sub>. Therefore:</p>
+    <div class="math-equation" id="eq-threshold" role="group" aria-label="Escalate if probability of failure exceeds review cost divided by error penalty"><div class="math-scroll"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>λ</mi><mi>p</mi><mo>&gt;</mo><msub><mi>c</mi><mi>R</mi></msub><mo>⇔</mo><mi>p</mi><mo>&gt;</mo><mi>τ</mi><mo>=</mo><mfrac><msub><mi>c</mi><mi>R</mi></msub><mi>λ</mi></mfrac></math></div><a class="eqno" href="#eq-threshold">(3)</a></div>
+    <p>Accept on ties. A lower τ makes the controller more conservative: a failure is assigned a higher penalty relative to review. The protocol fixed three scenarios before collection.</p>
+    <div class="table-wrap" role="region" aria-label="Risk preference settings" tabindex="0"><table><thead><tr><th scope="col">τ</th><th scope="col">λ = c<sub>R</sub>/τ</th><th scope="col">Failure penalty relative to review</th></tr></thead><tbody><tr><td>0.40</td><td>$0.01800121</td><td>2.5×</td></tr><tr><td>0.20 (primary)</td><td>$0.03600242</td><td>5×</td></tr><tr><td>0.10</td><td>$0.07200484</td><td>10×</td></tr></tbody></table></div>
+    <div class="lab" id="threshold-lab"><h4>Try the threshold decision</h4><p class="small">Illustrative probability, not a fitted prediction. Uses the study’s assumed review cost.</p>
+      <label for="failure-probability">Estimated failure probability: <output id="prob-value" for="failure-probability">30%</output></label><input id="failure-probability" type="range" min="0" max="100" step="1" value="30">
+      <label for="risk-threshold">Review-to-failure cost ratio τ</label><select id="risk-threshold"><option value="0.4">0.40 — lower penalty</option><option value="0.2" selected>0.20 — primary</option><option value="0.1">0.10 — higher penalty</option></select>
+      <div class="grid"><div class="metric"><strong id="accept-penalty">$0.01080</strong><span>Expected penalty from accepting</span></div><div class="metric"><strong>$0.00720</strong><span>Assumed review cost</span></div></div>
+      <p class="out" aria-live="polite" id="threshold-decision"><strong>Escalate.</strong> Expected penalty exceeds review cost.</p>
+    </div>
+
+    <h3 id="methods">3. How the three methods make the decision</h3>
+    <p>The numerical approaches share the same five-parameter policy. Only the optimiser changes. The LLM has additional semantic information and pays its own inference cost: this is a practical system comparison, not strict information parity.</p>
+    <h4>Reinforcement learning: optimise the action directly</h4>
+    <p>Define θ = (w<sub>1</sub>, w<sub>2</sub>, w<sub>3</sub>, w<sub>4</sub>, b). The linear score combines the four standardised inputs; the sigmoid maps the score to an escalation probability <i>q</i>.</p>
+    <div class="eq" id="eq-policy" role="group" aria-label="Policy probability equals sigmoid of weighted standardised state plus bias">u<sub>i</sub> = w<sup>T</sup>z<sub>i</sub> + b &nbsp;; &nbsp; q<sub>i</sub> = σ(u<sub>i</sub>) = 1 / (1 + exp(−u<sub>i</sub>)) <a class="eqno" href="#eq-policy">(4)</a></div>
+    <p>During fitting q<sub>i</sub> is the probability of choosing escalation; it is <strong>not</strong> a calibrated probability of failure. To deploy the fitted policy we escalate if q<sub>i</sub> &gt; 0.5 (equivalently u<sub>i</sub> &gt; 0), and otherwise accept. A separate fit is made for each τ.</p>
+    <p>The labelled training draft tells us the loss for either action: the expected action-dependent cost is q<sub>i</sub>c<sub>R</sub> + (1 − q<sub>i</sub>)λL<sub>i</sub>. Subtract the constant λL<sub>i</sub> and divide by λ; the remaining term is (τ − L<sub>i</sub>)q<sub>i</sub>. Add a penalty β‖w‖² to discourage large weights (the intercept b is not penalised).</p>
+    <div class="math-equation" id="eq-training" role="group" aria-label="Minimise mean tau minus loss times escalation probability plus regularisation"><div class="math-scroll"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>F</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mi>m</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>m</mi></munderover><mo>(</mo><mi>τ</mi><mo>−</mo><msub><mi>L</mi><mi>i</mi></msub><mo>)</mo><msub><mi>q</mi><mi>i</mi></msub><mo>+</mo><mi>β</mi><msup><mrow><mo>‖</mo><mi>w</mi><mo>‖</mo></mrow><mn>2</mn></msup></math></div><a class="eqno" href="#eq-training">(5)</a></div>
+    <p>Here m is the number of delivered training drafts (20 per fold in this experiment) and β = 0.005. At τ = 0.20, a correct answer contributes +0.20q<sub>i</sub>, discouraging escalation; a failing answer contributes −0.80q<sub>i</sub>, encouraging escalation. This is the cost-sensitive learning signal.</p>
+    <details><summary>Exact gradient and optimisation settings</summary><p>For augmented vector x<sub>i</sub> = (z<sub>i</sub>, 1) and θ = (w,b), the sigmoid derivative is q<sub>i</sub>(1 − q<sub>i</sub>).</p><div class="eq">∇<sub>θ</sub>F = (1/m) ∑<sub>i</sub> (τ − L<sub>i</sub>)q<sub>i</sub>(1 − q<sub>i</sub>)x<sub>i</sub> + 2β(w, 0)</div><p>Bounded L-BFGS-B uses this exact gradient, starts from zero and constrains all five parameters to [−4, 4]. It searches for a low objective; a global optimum is not guaranteed. Because both action payoffs are computable from the observed label and assumed review cost, no live RL exploration, new agent calls or transition simulator is required. This is full-information contextual-bandit policy optimisation rather than sequential RL.</p></details>
+    <h4>Evolutionary optimisation: search over the same policy</h4>
+    <p>Use equation <a href="#eq-policy">(4)</a> and the same training objective <a href="#eq-training">(5)</a>. Instead of differentiating it, initialise a population of 64 candidate vectors θ, including zero. Score them on the training fold, retain the best eight, and refill the population by adding Gaussian noise (standard deviation 0.35) to randomly chosen elites. Clip each parameter to [−4, 4], repeat for 80 generations, and return the best candidate. Use seed 1729 plus the fold number.</p>
+    <div class="flow" aria-label="Evolutionary optimisation loop"><b>64 candidate policies</b><span aria-hidden="true">→</span><b>Score using F</b><span aria-hidden="true">→</span><b>Keep 8 elites</b><span aria-hidden="true">→</span><b>Mutate and repeat</b></div>
+    <p>The learned policy still escalates at q &gt; 0.5. No gradients or model inference are needed to make the decision. The two optimisers made identical decisions across all 90 draft–threshold combinations; this does not establish that their fitted weights or continuous optima are identical.</p>
+    <h4>Risk-aware LLM: semantic judgement</h4>
+    <p>A fresh GPT-6 Luna Medium call receives the original question, draft, raw trace features and τ. It is instructed to assess the probability of a failing numerical answer and return ACCEPT or ESCALATE according to equation <a href="#eq-threshold">(3)</a>. External research tools are disabled. It returns only the action, not a calibrated probability. Invalid output is withheld; there are no selective retries. Its measured inference cost is charged for every decision, even acceptance. The independent calls at the three thresholds need not make monotonic decisions.</p>
+    <p class="source">Implementation: <a href="https://github.com/zhongnz/TradingOrchRL/blob/340508157b87ed1a28328b3354d7071858df46e7/experiments/adaptive_verification/escalation/policies.py">numerical policies</a> · <a href="https://github.com/zhongnz/TradingOrchRL/blob/340508157b87ed1a28328b3354d7071858df46e7/experiments/adaptive_verification/escalation/decide.py">LLM decision client</a> · <a href="https://github.com/zhongnz/TradingOrchRL/blob/a2b57ad/experiments/adaptive_verification/escalation/protocol.json">frozen protocol</a>.</p>
+
+    <h3 id="evaluation-maths">4. How we evaluate the policies</h3>
+    <p>Three issuer-disjoint folds each contain 10 questions. Fit on 20 questions from eight issuers; evaluate on the remaining 10 from four different issuers. Repeat for all three folds, pooling the 30 out-of-fold predictions. Standardisation and fitting use training data only. The earlier pilots are excluded. The LLM prompt is fixed; it is not trained on these labels.</p>
+    <div class="table-wrap" role="region" aria-label="Issuer grouped cross-validation" tabindex="0"><table><thead><tr><th scope="col">Iteration</th><th scope="col">Fold 1</th><th scope="col">Fold 2</th><th scope="col">Fold 3</th></tr></thead><tbody><tr><th scope="row">1</th><td>Evaluate</td><td>Train</td><td>Train</td></tr><tr><th scope="row">2</th><td>Train</td><td>Evaluate</td><td>Train</td></tr><tr><th scope="row">3</th><td>Train</td><td>Train</td><td>Evaluate</td></tr></tbody></table></div>
+    <p>Let A = ∑(1 − a<sub>i</sub>) be released drafts, H = ∑a<sub>i</sub> withheld drafts, F = ∑L<sub>i</sub> total failures, and E = ∑(1 − a<sub>i</sub>)L<sub>i</sub> released failures. The number intercepted is F − E.</p>
+    <div class="table-wrap" role="region" aria-label="Evaluation metric formulas" tabindex="0"><table><thead><tr><th scope="col">Metric</th><th scope="col">Formula</th><th scope="col">RL / Evolutionary at primary setting</th></tr></thead><tbody><tr><th scope="row">Coverage</th><td>A/N</td><td>20/30 = 66.7%</td></tr><tr><th scope="row">Selective risk</th><td>E/A</td><td>1/20 = 5.0%</td></tr><tr><th scope="row">Failure interception recall</th><td>(F − E)/F</td><td>7/8 = 87.5%</td></tr><tr><th scope="row">Escalation precision</th><td>(F − E)/H</td><td>7/10 = 70.0%</td></tr></tbody></table></div>
+    <p>Ratios with a zero denominator are undefined. The hindsight oracle chooses escalation when λL<sub>i</sub> &gt; c<sub>R</sub> (or a draft is missing). It sees the grading labels, so it is not a deployable method.</p>
+
+    <h3 id="worked-result">5. Reconstructing the 17.7% result</h3>
+    <p>At τ = 0.20, λ = $0.03600242. The native research cost across all 30 drafts was $0.16578996. The numerical approaches escalated ten drafts and released one failure; the LLM escalated eleven and released two failures. The LLM additionally used $0.01587232 in decision inference. Substitution into equation <a href="#eq-objective">(2)</a> gives:</p>
+    <div class="table-wrap" role="region" aria-label="Objective decomposition at primary threshold" tabindex="0"><table><thead><tr><th scope="col">Cost across 30 drafts</th><th scope="col">RL / Evolutionary</th><th scope="col">Risk-aware LLM</th></tr></thead><tbody>
+      <tr><th scope="row">Native model cost (measured equivalent)</th><td>$0.16578996</td><td>$0.16578996</td></tr>
+      <tr><th scope="row">Controller model cost (measured equivalent)</th><td>$0</td><td>$0.01587232</td></tr>
+      <tr><th scope="row">Assumed review cost</th><td>10 × c<sub>R</sub> = $0.07200484</td><td>11 × c<sub>R</sub> = $0.079205324</td></tr>
+      <tr><th scope="row">Assumed released-failure penalty</th><td>1 × λ = $0.03600242</td><td>2 × λ = $0.07200484</td></tr>
+      <tr><th scope="row">Total scenario objective</th><td>$0.27379722</td><td>$0.332872444</td></tr>
+      <tr><th scope="row">Mean objective (divide by 30)</th><td>$0.009126574</td><td>$0.011095748133</td></tr>
+    </tbody></table></div>
+    <div class="eq" id="eq-improvement" role="group" aria-label="Relative reduction in objective is 17.7 percent">(0.011095748133 − 0.009126574) / 0.011095748133 × 100% ≈ <strong>17.7%</strong> <a class="eqno" href="#eq-improvement">(6)</a></div>
+    <p>This is a reduction in the <strong>scenario-based risk-adjusted objective</strong>, not a measured reduction in analyst costs, portfolio risk or financial losses. The rule-based baseline scored $0.007926493333, lower than all three principal methods. Seven of eight failures were explicit abstentions; only one was a wrong numerical value. These limitations matter when interpreting the result.</p>
+    <p class="source">Recalculate from the <a href="https://github.com/zhongnz/TradingOrchRL/blob/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation/policy_results.csv">published policy results</a> and <a href="https://github.com/zhongnz/TradingOrchRL/blob/1f68c900dc73fc2e89c5b3f5a7cfb792c741609f/experiments/adaptive_verification/escalation/predictions.csv">question-level predictions</a>.</p>
+  </section>
+  <section id="results">
     <h2>Comparison at the primary risk setting</h2>
     <p>The objective adds model cost, hypothetical review cost and a penalty for each released failure. Lower is better. At the primary setting a missed failure costs five times as much as a review.</p>
     <div class="table-wrap" role="region" aria-label="Policy results, scroll horizontally for all columns" tabindex="0">
@@ -77,5 +164,28 @@
   </section>
   <footer class="footer"><a href="../index.html">TradingOrchRL home</a> · Research prototype · No live trading</footer>
 </main>
+<script>
+(function () {
+  const slider = document.getElementById('failure-probability');
+  const select = document.getElementById('risk-threshold');
+  const review = 0.007200484;
+  function update() {
+    const p = Number(slider.value) / 100;
+    const tau = Number(select.value);
+    const expected = p * review / tau;
+    document.getElementById('prob-value').textContent = Math.round(p * 100) + '%';
+    document.getElementById('accept-penalty').textContent = '
+</html>
+ + expected.toFixed(5);
+    document.getElementById('threshold-decision').textContent = p > tau
+      ? 'Escalate. Expected penalty exceeds review cost.'
+      : p === tau ? 'Accept on a tie. Expected penalty equals review cost.'
+      : 'Accept. Expected penalty is below review cost.';
+  }
+  slider.addEventListener('input', update);
+  select.addEventListener('change', update);
+  update();
+}());
+</script>
 </body>
 </html>
