@@ -2,15 +2,19 @@
 
 ## Risk-aware selective escalation
 
-Which financial research drafts should be withheld for review? We evaluated
-30 new questions across 12 issuers with TradingAgents 1.0.3 and GPT-6 Luna
-Medium. A fixed rule — withhold on a tool failure or empty filing read —
-intercepted **8/8 failures while releasing 20/30 drafts**. It beat the learned
-policies on the predeclared objective. Seven failures were explicit abstentions
-and only one was an incorrect number. This measures screening, not correction.
+Can four execution metrics guide review decisions as well as an LLM that
+reads the draft? We compared **reinforcement learning**, **evolutionary
+optimisation** and **risk-aware LLM judgement** on 30 financial questions
+across 12 issuers. Always Accept, Always Escalate and Oracle provide reference
+points.
+
+At the primary risk setting, RL and evolutionary optimisation each withheld
+10 drafts and caught 7 of 8 failures. The LLM withheld 11 and caught 6.
+Seven failures were explicit abstentions. All three caught the one wrong
+number. This measures screening, not correction.
 
 [Study and limitations](experiments/adaptive_verification/escalation/README.md) ·
-[Results by policy](experiments/adaptive_verification/escalation/policy_results.csv) ·
+[Supplementary comparisons](experiments/adaptive_verification/escalation/supplement.md) ·
 [Research site](https://zhongnz.github.io/TradingOrchRL/research/escalation.html)
 
 Replay offline with NumPy and SciPy:

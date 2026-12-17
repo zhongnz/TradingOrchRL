@@ -1,52 +1,71 @@
 # Risk-aware selective escalation in financial research
 
-Can a controller intercept incorrect numerical answers without sending every
-draft for review? **Accept** means automatic release. **Escalate** means
-withhold the draft. This is an offline simulation: no analyst reviewed these
-escalations and no replacement answers were produced. We measure errors that
-escape automatic screening, not the correctness of an eventual human decision.
+Can a policy trained on four execution metrics decide which drafts need
+review as effectively as an LLM that can read the question and answer?
+We compare three approaches on the same 30 drafts:
+
+- **Reinforcement learning (RL):** gradient-based optimisation of a one-step
+  policy using both possible action outcomes.
+- **Evolutionary optimisation:** population-based search over the same five
+  policy parameters, using the same data and objective.
+- **Risk-aware LLM:** semantic judgement by GPT-6 Luna Medium using the
+  question, draft, execution metrics and risk setting.
+
+**Accept** releases the draft automatically. **Escalate** withholds it.
+We simulated these decisions offline. No analyst reviewed the drafts and
+we did not assume that an escalation would correct the answer.
 
 ## Findings
 
-**The fixed operational rule had the lowest objective among deployable policies
-at all three thresholds.** Withholding on any failed tool call or empty filing
-read sent 10 of 30 drafts to review. That intercepted all eight failures and
-withheld two correct answers (AMD and P&G). The remaining 20 passed, reducing
-the number of reviews by two thirds relative to reviewing every draft.
+**RL and evolutionary optimisation made identical decisions** on all 90
+question–threshold combinations. At the primary setting (τ = 0.20), both
+released one more draft and intercepted one more failure than the risk-aware
+LLM. Their mean objective was 17.7% lower, including the LLM's inference
+charge. This is a difference in cost plus penalties, not a cash saving.
 
-The result mostly reflects missing evidence, not detection of false numbers.
-All six lookups and twelve calculations passed. Four of twelve footnote tasks
-passed. The [failure breakdown](outcomes.csv) shows seven explicit `UNAVAILABLE`
-answers and **one incorrect number**, Broadcom raw materials inventory (E28).
-Every failure occurred alongside a failed tool or an empty filing read.
-There were no silent failures by this definition. The rule's 0/20 observed
-release failure rate is not a reliability guarantee.
+Of 30 drafts, 22 passed and eight failed. Each escalation is either an
+intercepted failure or a correct draft sent for unnecessary review.
 
-At the primary threshold **τ = 0.20**, lower mean objective is better:
+| Approach at τ = 0.20 | Released | Escalated | Failures caught | Correct drafts withheld | Failures released | Mean objective ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reinforcement learning | 20 | 10 | 7 | 3 | 1 | $0.009127 |
+| Evolutionary optimisation | 20 | 10 | 7 | 3 | 1 | $0.009127 |
+| Risk-aware LLM | 19 | 11 | 6 | 5 | 2 | $0.011096 |
 
-- **P3 rule:** 20 released, 0 failures released; $0.007926 per question.
-  This was 37.7% below the better fixed policy (withhold all, $0.012727)
-  and captured 90.9% of its gap to the hindsight oracle ($0.007446).
-- **P9 supervised logistic:** 21 released, 1 failure released; $0.008887.
-- **P5 gradient, P6 evolution and P7 grid:** each released 20, including
-  1 failure; $0.009127. Gradient and evolution made identical decisions
-  on all 90 question–threshold combinations. Grid differed at τ = 0.40.
-- **P4 Luna:** 19 released, including 2 failures; $0.011096 with inference.
-  Both escapes were explicit abstentions, Costco and Coca-Cola. The LLM
-  withheld the sole wrong figure, as did the numerical models. Its decisions
-  were independent across thresholds and did not vary monotonically.
+**Reference benchmarks.** Always Accept releases all 30, including eight
+failures ($0.015127 per question). Always Escalate withholds all 30, including
+22 correct answers ($0.012727). The Oracle knows the grades, withholds only
+the eight failures and releases 22 correct drafts ($0.007446). It is a
+hindsight bound, not a deployable controller.
 
-![P3 withheld all failures at 67% coverage; learned numerical policies reached zero observed failures at 63% coverage for tau 0.10.](risk_coverage.png)
+![RL and evolutionary optimisation coincide at all three settings. At the primary setting, 1 of their 20 releases failed, versus 2 of 19 for the LLM.](risk_coverage.png)
 
-These are discrete observations, not an interpolated curve. The oracle is
-shown only as a bound. With 12 issuer groups, 8 failures (3/3/2 by fold), one
-run per question and no unflagged failures, the study cannot establish that
-trace counts detect subtle financial mistakes or that semantic review adds no
-value elsewhere. The tool signals may simply identify difficult footnote
-retrievals. A transparent abstention is not equivalent in harm to a false
-number, despite both receiving the same predeclared loss. In deployment an
-explicit abstention could trigger review directly. We did not retrofit that
-override into the benchmark.
+At τ = 0.40 the LLM released fewer failures than either numerical policy
+(one versus two), but also released fewer drafts (20 versus 23). At τ = 0.10
+the numerical policies released 19 drafts with no observed failures, while
+the LLM released 20 with two failures. The LLM made independent decisions
+at each setting, so its decisions need not change monotonically.
+
+This three-way focus is a presentation choice made after collection. The
+[supplement](supplement.md) reports the other four comparisons, including
+a baseline that scored better than all three approaches. The frozen protocol,
+measurements and full replay are unchanged.
+
+### What the failures tell us
+
+All six lookups and twelve calculations passed. Only four of twelve footnote
+tasks passed. The [failure breakdown](outcomes.csv) shows seven explicit
+`UNAVAILABLE` responses and **one incorrect number**, Broadcom raw materials
+inventory (E28). All three approaches withheld E28 at every threshold. At the
+primary setting, the numerical policies released Nike's abstention; the LLM
+released the Costco and Coca-Cola abstentions.
+
+Every failure coincided with a failed tool or an empty filing read, but two
+correct answers also showed those warnings. With 12 issuers, one run per
+question and no failures without a warning, this study cannot establish how
+well the controllers detect plausible but incorrect figures after clean
+executions. The frozen loss treats abstentions and wrong numbers equally,
+although their consequences can differ.
 
 ### Measured resources
 
@@ -55,12 +74,12 @@ grading. They consumed 3,078,990 tokens, 486.518 s of turn time (516.595 s
 CLI wall time), 63 Tauric data credits and $0.16578996 model-equivalent.
 Source screening and archiving used a separate 68 data credits. There were
 111 filing reads (29 empty), three failed tools and one specialist invocation.
-The 90 valid P4 calls used 886,902 tokens and 302.456 s of summed CLI wall
+The 90 valid LLM decisions used 886,902 tokens and 302.456 s of summed CLI wall
 time, costing $0.04784660 equivalent. Total collection cost: **$0.21363656**
 equivalent, not including assumed reviews. A deployment uses only one threshold:
-the primary P4 run added $0.01587232, 295,508 tokens and 101.524 s across
-30 drafts. P4 used the ChatGPT-backed Codex CLI 0.172.0; these numbers include
-its context overhead. Some P4 calls overlapped later research sessions.
+the primary LLM run added $0.01587232, 295,508 tokens and 101.524 s across
+30 drafts. The LLM used the ChatGPT-backed Codex CLI 0.172.0; these numbers
+include its context overhead. Some calls overlapped later research sessions.
 
 ## Study design
 
@@ -72,9 +91,8 @@ change of endpoint. Neither its ten sessions nor the 33 stress-test attempts
 are training or evaluation observations here.
 
 The development pilot's second workflow added 80.48% in model cost without
-correcting any of its five answers. Applying the existing failure-or-empty
-rule retrospectively would have withheld two, including the sole error.
-Neither result establishes how well the rule transfers to new issuers.
+correcting any of its five answers. That motivated testing whether to
+withhold a draft separately from how to correct it.
 
 We used the latest available annual 10-K at the end of 2025 for each selected
 issuer, checking that the financial statements section actually contained the
@@ -117,31 +135,29 @@ For a fixed inference cost, escalate when `P(L=1 | observations) > τ`.
 Coverage is the released fraction. Selective risk is errors among released
 drafts. Recall is the fraction of errors withheld; precision is the fraction of
 withheld drafts that were wrong. Zero denominators produce blanks, never zero
-risk. All rates use pooled held-out counts. The random baseline uses ratios
-of expected counts. Its per-question entries are probabilities, not draws.
+risk. All rates use pooled held-out counts.
 
 ## Controllers
 
-- P0 accepts all delivered drafts. P1 withholds all. P2 withholds half in
-  expectation. P3 withholds on a failed tool or an empty filing read. P8 uses
-  actual errors in hindsight and is not deployable.
-- P4 sees the question, draft, four trace counts and threshold. Each decision
+**RL (P5) and evolutionary optimisation (P6)** use failed tool calls, filing
+attempts, empty reads and total tokens. Each training fold supplies its own
+mean and population standard deviation. Constant features map to zero. Both
+methods minimise `mean((τ − L) sigmoid(Xw+b)) + β‖w‖²` over delivered
+training drafts and escalate when the policy probability exceeds 0.5.
+P5 uses the exact gradient of the full-information contextual bandit
+objective. P6 retains the best candidates and mutates their parameters.
+This is a single decision per draft, not sequential RL.
+
+**Risk-aware LLM (P4)** sees the question, draft, four trace counts and threshold. Each decision
   uses a fresh GPT-6 Luna Medium session in an empty directory with web search,
   shell, browser, plugins and delegation disabled. The client is separate from
   TradingAgents. Unexpected tool events invalidate the run; invalid decision
   text triggers withholding without another attempt. No labels or source
   packets enter this prompt. Client token overhead is included.
-- P5 (one-step full-information contextual bandit), P6 (evolutionary search)
-  and P7 (grid search) optimize the same logistic policy. For delivered training
-  rows the action-dependent objective is `mean((τ − L) sigmoid(Xw+b)) + β‖w‖²`.
-  P5 uses the exact gradient. P6 mutates retained elites. P7 evaluates 16,807
-  parameter vectors. All deploy the same strict threshold of 0.5 on the
-  escalation probability. This is direct policy optimization, not sequential RL.
-- P9 estimates error probability with regularized logistic regression and
-  withholds above τ. The numerical policies see only failed tools, filing
-  attempts, empty reads and total tokens. Each training fold supplies its own
-  mean and population standard deviation. Constant features map to zero.
-  Nothing is tuned against held-out scores.
+
+The reference IDs are Always Accept (P0), Always Escalate (P1) and Oracle
+(P8). The IDs match the original files. The LLM has extra information and
+extra cost, so this is a comparison of complete systems, not equal inputs.
 
 ## Replay
 
