@@ -9,12 +9,21 @@ With manually selected primary disclosures, the same model passed **3/5**
 (40/47 rubric items) without additional retrieval. This was a diagnostic
 on known questions, not a held-out evaluation. Controller training remains
 paused. See the [protocol, findings and limitations](experiments/adaptive_verification/README.md)
-and [25 run-level measurements](experiments/adaptive_verification/pilot_metrics.csv).
+and [25 original measurements](experiments/adaptive_verification/pilot_metrics.csv).
+
+The [eight native follow-up attempts](experiments/adaptive_verification/native_metrics.csv)
+tested Tauric (three attempts) and Luna at maximum reasoning effort (five).
+Only Q6 and Q4 were eligible for matched scoring: Luna Max passed 1/2,
+Tauric and Luna Medium 0/2. Four attempts reached agent limits and remain
+ungraded. They count toward resource use, including 95.1% of Luna Max's
+estimated model cost.
 
 Reproduce the published totals offline with Python 3.11+ (no API keys):
 
 ```bash
 python3 experiments/adaptive_verification/compare.py --published
+python3 experiments/adaptive_verification/compare.py --published --phase1e
+python3 experiments/adaptive_verification/compare.py --published --phase1f
 ```
 
 ## Hedge fund demo (v0.6 meeting demonstrator)

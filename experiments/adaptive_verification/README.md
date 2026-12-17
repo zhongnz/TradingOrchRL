@@ -26,6 +26,20 @@ It reproduces the comparison, not independent regrading. With the private
 records, `python3 compare.py --export-csv new.csv` in this directory checks
 the traces and generates another copy without overwriting existing files.
 
+For the native follow-ups, add `--phase1e` (Tauric) or `--phase1f` (Luna Max)
+to `--published`. These commands also read [native_metrics.csv](native_metrics.csv).
+Its eight rows cover **attempts**, not eight additional questions. The four
+capped attempts have blank `loss`, `passed` and `items` fields. They count
+toward total resource use but not matched scores or matched costs. Q17 and
+Q22 were not attempted for Tauric and have no E rows.
+
+`step_caps` and `token_caps` count CLI cap notices; `reasoning_tokens` is the
+provider-reported count, not a separate charge. Tauric uses `ai_credits`
+instead of `api_usd`; neither is interchangeable with `credits` (data).
+The original CSV does not include reasoning-token breakdowns for A or C.
+With private records, `python3 compare.py --export-native-csv new.csv`
+recreates the follow-up file. Neither public replay requires private inputs.
+
 ## Question selection and grading
 
 [Finance Agent v2.1](https://huggingface.co/datasets/vals-ai/finance_agent/tree/5cb3b88c7fdc51d7320a96dd0ec81ea0cb0ff91c),
@@ -394,3 +408,148 @@ directory, or use `--published` for the numeric results only. Keep training paus
 whether ordinary retrieval can surface the necessary disclosures and whether
 answers reconcile competing statement rows and itemized totals. D changes both
 evidence and instructions; it cannot isolate a causal retrieval effect.
+
+## Phase 1E — native Tauric versus native Luna
+
+Frozen before Q6 on 2026-12-16. One `tauric/tauric` execution per original
+development question, in order 6, 4, 11, 17, 22. Match A's exact question,
+TradingAgents 1.0.3, native data tools, fresh session, empty memory, sync off
+and 2M-token emergency guard. No draft, evidence packet, audit, answer key,
+model fallback or reruns. Omit `--reasoning`: Tauric does not expose effort
+control. This compares provider configurations, not isolated model weights.
+
+Run `python3 collect.py --question 6 --run E` from this directory; review
+the first run's credit use before continuing. Require at least 1,000 unused
+AI credits, no AI reservations and 100 available data credits before starting
+each question. This is an admission check, not a guarantee of completion.
+Record account-wide AI and data credit deltas separately; never apply Luna
+prices to Tauric. Stop on invalid runs; distinguish infrastructure failures
+from analytical failures. Keep logs and B2-format grades under `results/phase1e/`.
+
+Compare against A (0/5, 5/47 items) with the same all-pass rubric, rounding
+and secondary unweighted item counts. Grading is unblinded. For five valid
+answers: 4–5 passes prioritize model selection, 2–3 examine mixed causes,
+0–1 examine shared retrieval and orchestration constraints. These are
+exploratory development decisions, not statistical or held-out evidence.
+
+### Phase 1E partial results (2026-12-16)
+
+**Stopped at Q11 under the invalid-run rule.** Only Q6 and Q4 are valid
+pairs. Both configurations passed 0/2. Tauric passed 5/12 items versus
+Luna's 4/12. This does not resolve the model question; the five-question
+decision gates do not apply.
+
+- Q6: Tauric 2/8 versus Luna 4/8. Tauric got Lowe's day count and the
+  ranking. It mixed fiscal periods and balances, repeatedly called the
+  calculator with the inverted ratio and reported a 36.8-day gap.
+- Q4: Tauric 3/4 versus Luna 0/4. Correct winner and 1,715 bp gap. The
+  calculator used structured PANW revenue of $9,221m, producing 15.66%
+  rather than the 15.67% from the filing. Same miss as C and B2.
+- Q11 (excluded, no grade): the second equity specialist reached the step
+  limit, then the question reached the token guard. The CLI still returned
+  text but exited with code 3. It reported 2,240,970 tokens including cached
+  inputs, above the guard. Of 56 filing-section attempts, 21 repeated a
+  previous argument set and 11 returned zero characters (possible overlap).
+  The answer ranked Target first using the specified rent but used Walmart
+  debt interest rather than net interest. Neither the cap nor the answer
+  counts as an analytical outcome. Q17 and Q22 were not started.
+
+Matched runs: Tauric 445,659 tokens, 92.309 s, 14 data credits, 1,162.73 AI
+credits; Luna 162,105 tokens, 56.293 s, 10 data credits, $0.01417354 model
+equivalent. The excluded Q11 added 4,363.87 AI and 12 data credits, for
+5,526.60 AI and 26 data credits across all three Tauric attempts. No quota
+denial occurred. Credit units are not dollar estimates.
+
+`python3 compare.py --phase1e` replays the matched pairs and reports the
+exception and its resource use from private records. Add `--published` for
+the numeric replay. The original 25-run CSV remains unchanged.
+
+## Phase 1F — Luna native reasoning effort
+
+Frozen before Q6, 2026-12-16. Compare native Luna **max** (F) against native
+**medium** (A), using C as a second medium observation. One run per original
+development question, order 6, 4, 11, 17, 22. The only requested configuration
+change from A is `--reasoning max` on `chatgpt/gpt-6-luna`. Record the CLI
+options; the events do not independently attest the backend effort level.
+Keep the pinned question, TradingAgents 1.0.3, native tools, separate empty
+sessions, sync off, budget checks and 2M emergency guard. No evidence packet,
+draft, audit, prompt changes, fallback or retries. Stop on an invalid run
+and report it separately. E's prior cap does not block this separate phase.
+
+Run `python3 collect.py --question 6 --run F`, check resource consumption,
+then proceed in order. Keep traces and B2-format grades in `results/phase1f/`.
+Score each question against the same all-pass rule and unweighted item
+criteria, unblinded. Report paired results, tokens, summed turn durations,
+API-equivalent estimates and Tauric data use. This is a development comparison,
+not a held-out test or an estimate of the effect of every additional token.
+
+### Phase 1F partial results (2026-12-16)
+
+**Stopped at Q11.** On Q6 and Q4, max passed 1/2 questions and 11/12 items.
+Medium passed 0/2 in both A (4/12 items) and C (7/12). The single gain was
+Q6; two valid pairs do not establish a general benefit from higher effort.
+
+- Q6 (8/8): used the correct fiscal dates, inventory endpoints and formula,
+  giving 77.6 vs 111.9 days and Home Depot faster by 34.3 days. Both medium
+  answers had passed only four items.
+- Q4 (3/4): correct winner and spread, but again 15.66% for PANW from
+  structured revenue of $9,221m. Same precision miss as C, B2 and E.
+- Q11 (excluded): an equity specialist hit its native step limit. The lead
+  finished (CLI exit 0) without hitting the question token guard. There were
+  33 filing-section attempts with 24 distinct argument sets. Despite correctly
+  extracting Target rent and both fixed-charge denominators, the final answer
+  omitted D&A from both numerators and ranked Walmart first. No grade or
+  retry. Q17 and Q22 were not started.
+
+Matched F: 142,887 tokens (3,914 reported reasoning), 127.312 s, 10 data
+credits, $0.01555638 equivalent. A: 162,105 tokens (124 reasoning), 56.293 s,
+10 credits, $0.01417354. C: 179,292 tokens (0 reported reasoning), 85.608 s,
+12 credits, $0.01499912. Q11 alone added 1,068,405 tokens, 667.307 s, 12
+credits and $0.09332810 equivalent. Total across three F attempts:
+$0.10888448 equivalent. Use `python3 compare.py --phase1f` for private replay.
+
+### Phase 1F continuation amendment (2026-12-16)
+
+Approved after inspecting Q11 and before Q17 or Q22. The Q11 F trace has
+SHA-256 `e2f2ce285fc5bfc50979814a6e6508b023220f0bb8e1aee81c1f985e6b657b53`.
+Retain this capped attempt unchanged, without a grade or retry. Run Q17 then
+Q22 once each with the same F settings, prompt checks and budget guard.
+After review, allow progression past an F specialist step cap only when the
+CLI succeeded, the sole flag is `cap`, and the trace confirms `cap_steps`
+without any other cap. Stop on other invalid runs. This does not reopen E.
+
+Exclude capped questions from **all** matched A/C/F scores and costs. Also
+report the number of all-pass answers delivered per attempted F question,
+counting capped runs as non-deliveries rather than analytical mistakes, and
+include all attempts in total F resource use. Grades remain unblinded.
+
+### Phase 1F final results (2026-12-16)
+
+All five native Max questions were attempted once. **One of five attempts
+delivered a valid all-pass answer (Q6).** Q4 was a graded miss. Q11, Q17
+and Q22 returned final answers but hit specialist step limits, not the 2M
+question guard. These three are ungraded, not three known wrong answers.
+Q11 was not rerun. All five prompts matched A; no memory recalls or reused
+sessions were observed.
+
+The two matched questions therefore remain unchanged: F 1/2 (11/12 items),
+A 0/2 (4/12), C 0/2 (7/12). Both matched Max runs used no filing-section
+calls; the three excluded runs made 114. The matched result omits the most
+retrieval-intensive cases and cannot establish that Max is generally better.
+
+Observations from the excluded answers, not grades:
+
+- **Q17:** one specialist capped. Luna disclosed that it could not verify
+  Exhibit 99.1 and reconstructed EBITDA from the 10-K. It missed the $54m
+  license-income deduction, giving $6,417m instead of $6,363m. The 42.17 bp
+  spread was unaffected because it depends only on equity awards and sales.
+- **Q22:** both specialists capped. The lead nevertheless itemized the
+  impairments, computed $1,600m / $2,946m ≈ 54.3% and the $9,489m decline,
+  and distinguished the $50m non-IPR&D change from the rounded technology
+  figures. A specialist cap does not imply that the final answer lacks value.
+
+Q17 and Q22 added $0.20580770 equivalent. Across all five attempts:
+4,032,417 tokens (85,943 reported reasoning), 2,549.366 s summed turn time,
+52 data credits and **$0.31469218 API equivalent**. The three excluded runs
+accounted for $0.29913580 (95.1%) of that estimate. Reproduce both denominators
+and total resource use with `python3 compare.py --published --phase1f`.
