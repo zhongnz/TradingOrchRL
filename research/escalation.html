@@ -174,9 +174,7 @@
     const tau = Number(select.value);
     const expected = p * review / tau;
     document.getElementById('prob-value').textContent = Math.round(p * 100) + '%';
-    document.getElementById('accept-penalty').textContent = '
-</html>
- + expected.toFixed(5);
+    document.getElementById('accept-penalty').textContent = '$' + expected.toFixed(5);
     document.getElementById('threshold-decision').textContent = p > tau
       ? 'Escalate. Expected penalty exceeds review cost.'
       : p === tau ? 'Accept on a tie. Expected penalty equals review cost.'
