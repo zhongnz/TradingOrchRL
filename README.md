@@ -1,12 +1,28 @@
 # TradingOrchRL
 
+## Risk-aware selective escalation
+
+Which financial research drafts should be withheld for review? We evaluated
+30 new questions across 12 issuers with TradingAgents 1.0.3 and GPT-6 Luna
+Medium. A fixed rule — withhold on a tool failure or empty filing read —
+intercepted **8/8 failures while releasing 20/30 drafts**. It beat the learned
+policies on the predeclared objective. Seven failures were explicit abstentions
+and only one was an incorrect number. This measures screening, not correction.
+
+[Study and limitations](experiments/adaptive_verification/escalation/README.md) ·
+[Results by policy](experiments/adaptive_verification/escalation/policy_results.csv) ·
+[Research site](https://zhongnz.github.io/TradingOrchRL/research/escalation.html)
+
+Replay offline with NumPy and SciPy:
+`python3 experiments/adaptive_verification/compare.py --escalation --published`.
+
 ## Adaptive verification pilot
 
 On the [five-question numerical benchmark](experiments/adaptive_verification/simple_benchmark/README.md),
 TradingAgents with Luna Medium passed **4/5 before and after verification**.
 Audits increased model-equivalent cost by 80.48% and corrected no errors.
 Even a controller with hindsight could not improve on accepting every draft.
-Expansion and training are paused under the frozen pilot rule.
+Expansion under the original correction objective stopped at the pilot gate.
 
 ### Earlier stress test (33 attempts)
 
@@ -15,8 +31,8 @@ Across five Finance Agent v2.1 development questions, native research passed
 0/5, the original audit passed 1/5 and a revised audit passed 0/5.
 With manually selected primary disclosures, the same model passed **3/5**
 (40/47 rubric items) without additional retrieval. This was a diagnostic
-on known questions, not a held-out evaluation. Controller training remains
-paused. See the [protocol, findings and limitations](experiments/adaptive_verification/README.md)
+on known questions, not a held-out evaluation. No controller was trained on
+these attempts. See the [protocol, findings and limitations](experiments/adaptive_verification/README.md)
 and [25 original measurements](experiments/adaptive_verification/pilot_metrics.csv).
 
 The [eight native follow-up attempts](experiments/adaptive_verification/native_metrics.csv)

@@ -1,5 +1,10 @@
 # Adaptive verification
 
+The subsequent [selective escalation study](escalation/README.md) tests
+automatic release versus withholding on 30 new questions. It does not credit
+a second workflow with correcting the answer. All 43 attempts described below
+are excluded from its training folds and out-of-fold scores.
+
 The [numerical A/B pilot](simple_benchmark/README.md) tested five new questions
 with Luna Medium. Both arms passed the same four questions. Verification added
 80.48% in model-equivalent cost with no corrections, so the predeclared rule

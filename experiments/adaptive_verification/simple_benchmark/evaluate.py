@@ -10,7 +10,7 @@ import re
 import secrets
 from statistics import mean, pstdev
 
-from collect import (PRIVATE, RESULTS, SIMPLE, require, simple_inputs, simple_prompt,
+from collect import (PRIVATE, RESULTS, SIMPLE, prior_sessions, require, simple_inputs, simple_prompt,
                      trace, validate_simple)
 
 OUTPUT = RESULTS / "simple_benchmark"
@@ -81,20 +81,20 @@ def grade(record, key, scales):
     return int(missed), "outside_tolerance" if missed else "pass"
 
 
-def blind_review(pending):
+def blind_review(pending, root):
     """Reviewer sees only opaque IDs, questions and answer text. No numerical key."""
     if not pending:
         return {}
-    queue = PRIVATE / "review.jsonl"
-    mapping = PRIVATE / "review_map.json"
+    queue = root / "review.jsonl"
+    mapping = root / "review_map.json"
     if not queue.exists():
         secrets.SystemRandom().shuffle(pending)
         ids = {secrets.token_hex(8): row for row in pending}
         freeze(mapping, json.dumps({i: r["ref"] for i, r in ids.items()}))
         freeze(queue, jsonl([dict(id=i, question=r["question"], answer=r["answer"])
                              for i, r in ids.items()]))
-    path = PRIVATE / "review_decisions.json"
-    require(path.exists(), "Blind transcription needed: private/review.jsonl → review_decisions.json")
+    path = root / "review_decisions.json"
+    require(path.exists(), f"Blind transcription needed: {queue} → review_decisions.json")
     decisions = json.loads(path.read_text())
     ids = json.loads(mapping.read_text())
     require(set(ids) == set(decisions) and set(ids.values()) == {r["ref"] for r in pending},
@@ -104,7 +104,7 @@ def blind_review(pending):
         record = {"status": "ambiguous"} if line is None else extract(line)
         require(record is not None, f"Invalid transcription: {i}")
         locked[ids[i]] = record
-    freeze(PRIVATE / "review_lock.sha256", digest(path.read_text()))
+    freeze(root / "review_lock.sha256", digest(path.read_text()))
     return locked
 
 
@@ -123,11 +123,13 @@ def measurements(qid, arm, loss, s):
 
 
 def private_rows(spec, questions):
-    sessions = {json.loads(p.read_text())["session"] for p in RESULTS.glob("**/Q*/*.summary.json")}
+    escalation = spec["id"] == "escalation-v1"
+    root = PRIVATE / "escalation" if escalation else PRIVATE
+    sessions = prior_sessions(escalation)
     answers, pending, summaries, records = [], [], {}, {}
     for q in questions:
         qid, draft = q["id"], None
-        directory = PRIVATE / "traces" / qid
+        directory = root / "traces" / qid
         for arm in spec["arms"]:
             prompt = simple_prompt(spec, q, draft)
             s = json.loads((directory / f"{arm}.summary.json").read_text())
@@ -143,10 +145,10 @@ def private_rows(spec, questions):
                 pending.append(dict(ref=ref, question=simple_prompt(spec, q), answer=answer))
             else:
                 records[ref] = record
-    freeze(PRIVATE / "answers.jsonl", jsonl(answers))
-    reviewed = blind_review(pending)
+    freeze(root / "answers.jsonl", jsonl(answers))
+    reviewed = blind_review(pending, root)
     records.update(reviewed)
-    raw = (PRIVATE / "ground_truth.jsonl").read_bytes()
+    raw = (root / "ground_truth.jsonl").read_bytes()
     require(hashlib.sha256(raw).hexdigest() == spec["ground_truth_sha256"], "Ground truth changed")
     keys = {row["id"]: row for row in map(json.loads, raw.splitlines())}
     require(list(keys) == spec["order"], "Key order mismatch")
@@ -157,7 +159,7 @@ def private_rows(spec, questions):
         grades.append(dict(id=qid, arm=arm, answer_sha256=sha, extracted=records[ref],
                            reviewed=ref in reviewed, loss=loss, reason=reason))
         rows.append(measurements(qid, arm, loss, summary))
-    freeze(PRIVATE / "grades.jsonl", jsonl(grades))
+    freeze(root / "grades.jsonl", jsonl(grades))
     return rows
 
 

@@ -289,15 +289,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase1c", action="store_true", help="Include revised audits")
     phase = parser.add_mutually_exclusive_group()
+    phase.add_argument("--escalation", action="store_true", help="Evaluate 30 grouped release decisions")
     phase.add_argument("--simple", action="store_true", help="Grade and evaluate the separate numerical pilot")
     phase.add_argument("--phase1f", action="store_true", help="Compare native Luna medium and max")
     phase.add_argument("--phase1e", action="store_true", help="Compare native Tauric and Luna on graded pairs")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--phase1d", action="store_true", help="Replay all five arms with private packets")
     mode.add_argument("--published", action="store_true", help="Use public CSV without private logs")
+    mode.add_argument("--export-escalation", action="store_true", help="Export numeric results after private replay")
     mode.add_argument("--export-csv", type=Path, help="Export the original 25 measurements to a new CSV")
     mode.add_argument("--export-native-csv", type=Path, help="Export native E/F attempts to a new CSV")
     args = parser.parse_args()
+    if args.escalation:
+        if args.phase1c or args.phase1d or args.export_csv or args.export_native_csv:
+            parser.error("Use --escalation alone, with --published or with --export-escalation")
+        from escalation.evaluate import run
+        run(args.published, args.export_escalation)
+        return
+    if args.export_escalation:
+        parser.error("--export-escalation requires --escalation")
     if args.simple:
         if args.phase1c or args.phase1d or args.export_csv or args.export_native_csv:
             parser.error("Use --simple alone or with --published")
